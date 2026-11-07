@@ -6,6 +6,16 @@ to create animations.
 
 ## First-time setup
 
+### macOS native prerequisite
+
+Manim's `pycairo` dependency may need to compile from source on macOS. Install
+the Cairo library and the `pkg-config` discovery tool with Homebrew before
+running `uv sync`:
+
+```bash
+brew install cairo pkg-config
+```
+
 From this directory, create the project environment and install dependencies:
 
 ```bash
