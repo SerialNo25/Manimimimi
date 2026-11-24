@@ -490,7 +490,7 @@ class PRAG(Scene):
         ).move_to(UP * 0.5)
 
         review = Text(
-            '"I don\'t see anything good about it because it\'s literally the worst."',
+            '"I don\'t see anything good about it\n because it\'s literally the worst."',
             font_size=42,
             color=RED_C
         ).move_to(DOWN * 0.75)
