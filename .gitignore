@@ -1,9 +1,12 @@
-# uv environment and generated Python files
+# Python and uv
 .venv/
 __pycache__/
 *.py[cod]
 
-# Manim render output
+# Manim renders and voiceover cache
 media/
+output/
 
+# Editors and macOS
 .idea/
+.DS_Store

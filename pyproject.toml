@@ -1,12 +1,25 @@
 [project]
-name = "manim-experiments"
+name = "prag-video"
 version = "0.1.0"
-description = "Small Manim Community Edition experiments."
+description = "Scientific animation about importance-weighted document encoding for Parametric RAG."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
 dependencies = [
+    "av>=18.1.1",
     "manim>=0.22.1,<0.23",
+    "manim-voiceover>=0.3.7,<0.4",
+    "setuptools>=75,<81",
 ]
 
+[project.scripts]
+prag-video = "prag_video.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/prag_video"]
+
 [tool.uv]
-package = false
+package = true

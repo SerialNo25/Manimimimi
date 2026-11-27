@@ -1,42 +1,71 @@
-# Manim experiments
+# PRAG video
 
-This project uses [uv](https://docs.astral.sh/uv/) to manage the Python version
-and dependencies, and [Manim Community Edition](https://www.manim.community/)
-to create animations.
+A small [Manim Community](https://www.manim.community/) project for a 90-second
+scientific animation about importance-weighted document encoding for Parametric
+RAG. The source is split into three independently renderable scenes so the
+intro, method, and conclusion can be developed in parallel.
 
-## First-time setup
+## Install
 
-### macOS native prerequisite
-
-Manim's `pycairo` dependency may need to compile from source on macOS. Install
-the Cairo library and the `pkg-config` discovery tool with Homebrew before
-running `uv sync`:
+The project targets macOS, including Apple Silicon. Install the native
+libraries required by Manim, then sync the locked Python environment:
 
 ```bash
-brew install cairo pkg-config
+brew install cairo pango pkg-config ffmpeg sox
+uv sync --locked
 ```
 
-From this directory, create the project environment and install dependencies:
+For mathematical text, install a LaTeX distribution such as MacTeX when a scene
+starts using `MathTex`:
 
 ```bash
-uv sync
+brew install --cask mactex-no-gui
 ```
 
-`uv` uses Python 3.12, as recorded in `.python-version`. It will obtain that
-Python version if it is not already available.
+Inter is the preferred font. Manim falls back to the platform sans-serif font
+when Inter is unavailable.
 
-## Render the example
+## Render
+
+Render one narrated low-quality preview. The native macOS `say` command uses an
+installed system voice and works offline:
 
 ```bash
-uv run manim -pqh hello_manim.py HelloManim
+uv run prag-video render Intro --quality l
 ```
 
-The command renders the scene at high quality and opens the resulting video.
-Manim writes generated files beneath `media/`, which is intentionally ignored
-by Git.
-
-For a faster preview while experimenting, use:
+Render all three scenes at the production settings in `manim.cfg`:
 
 ```bash
-uv run manim -pql hello_manim.py HelloManim
+uv run prag-video render all
 ```
+
+Render the themed compatibility version of the original `hello_manim.py`
+animation:
+
+```bash
+uv run manim src/prag_video/scenes/bonito.py Bonito
+```
+
+`hello_manim.py` remains available as the untouched legacy source.
+
+## Export
+
+After rendering all three production scenes, concatenate them and remove the
+placeholder narration without re-timing the animation:
+
+```bash
+uv run prag-video concat
+```
+
+The command writes `output/prag_video.mp4`. It copies the rendered video streams
+and omits audio, so the edit has exactly the same timing as the narrated
+previews. Manim and Manim Voiceover cache generated files beneath `media/`;
+both `media/` and `output/` are ignored by Git.
+
+The shared speech service converts `say`'s native AIFF output to the MP3 cache
+format required by Manim Voiceover. The generated files remain inside the
+ignored Manim voiceover cache.
+
+The placeholder scenes establish the shared theme and voiceover workflow only.
+They do not contain the final scientific narrative.
