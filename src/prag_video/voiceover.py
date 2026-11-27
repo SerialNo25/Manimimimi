@@ -7,14 +7,24 @@ from sys import platform
 
 from manim_voiceover.services.base import SpeechService
 
+from prag_video.theme import SPEECH_RATE
+
 
 class MacOSSpeechService(SpeechService):
     """Generate locally with ``say`` and cache MP3 audio for Manim Voiceover."""
 
-    def __init__(self, voice: str | None = None, **kwargs) -> None:
+    def __init__(
+        self,
+        voice: str | None = None,
+        rate: int = SPEECH_RATE,
+        **kwargs,
+    ) -> None:
         if platform != "darwin" or shutil.which("say") is None:
             raise RuntimeError("MacOSSpeechService requires the macOS 'say' command")
+        if rate <= 0:
+            raise ValueError("Speech rate must be positive")
         self.voice = voice
+        self.rate = rate
         super().__init__(**kwargs)
 
     def generate_from_text(
@@ -28,7 +38,8 @@ class MacOSSpeechService(SpeechService):
             "input_text": text,
             "service": "macos-say",
             "voice": self.voice or "system-default",
-            "cache_version": 1,
+            "rate": self.rate,
+            "cache_version": 3,
         }
 
         cached_result = self.get_cached_result(input_data, cache_dir)
@@ -39,7 +50,7 @@ class MacOSSpeechService(SpeechService):
         audio_file = Path(cache_dir) / audio_path
         synthesis_file = audio_file.with_suffix(".aiff")
 
-        command = ["say"]
+        command = ["say", "-r", str(self.rate)]
         if self.voice:
             command.extend(["-v", self.voice])
         command.extend(["-o", str(synthesis_file), text])

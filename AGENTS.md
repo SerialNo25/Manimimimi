@@ -13,8 +13,8 @@ small and use `uv` for Python dependency management.
 - Put a visual in `components/` only after it is actually reused by scenes.
 - `assets/images/` and `assets/narration/` contain intentional source assets.
 - `media/` and `output/` are generated and must stay untracked.
-- Keep `hello_manim.py` as the legacy reference. `Bonito` is its themed
-  compatibility render.
+- Keep `hello_manim.py` as the legacy reference. `Bonito` is a standalone
+  themed voiceover-timing example; it need not mirror the legacy animation.
 
 Do not add local ML models, Whisper, GPU dependencies, API keys, music, sound
 effects, microphone capture, or audio-processing infrastructure.
@@ -58,6 +58,10 @@ MP3 cache format. Synchronize at sentence level:
 with self.voiceover(text="Narration text.") as tracker:
     self.play(animation, run_time=tracker.duration)
 ```
+
+Use `SPEECH_RATE` from `prag_video.theme` as the project-wide words-per-minute
+setting. Keep narration split into visual sections so timing changes do not
+accumulate across scene boundaries.
 
 Generate clean final video by stripping the audio stream during concatenation;
 never change animation durations to remove narration. Generated speech belongs in

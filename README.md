@@ -40,8 +40,7 @@ Render all three scenes at the production settings in `manim.cfg`:
 uv run prag-video render all
 ```
 
-Render the themed compatibility version of the original `hello_manim.py`
-animation:
+Render Bonito, the small narrated voiceover-timing example:
 
 ```bash
 uv run manim src/prag_video/scenes/bonito.py Bonito
@@ -66,6 +65,10 @@ both `media/` and `output/` are ignored by Git.
 The shared speech service converts `say`'s native AIFF output to the MP3 cache
 format required by Manim Voiceover. The generated files remain inside the
 ignored Manim voiceover cache.
+
+Set the project-wide narration speed with `SPEECH_RATE` in
+`src/prag_video/theme.py`. The value is expressed in words per minute and is
+included in the voiceover cache key.
 
 The placeholder scenes establish the shared theme and voiceover workflow only.
 They do not contain the final scientific narrative.
