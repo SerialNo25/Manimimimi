@@ -1,4 +1,4 @@
-"""Small command-line helper for rendering and concatenating the three scenes."""
+"""Small command-line helper for rendering and concatenating two scenes."""
 
 from __future__ import annotations
 
@@ -8,9 +8,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCENES = {
-    "Intro": ROOT / "src/prag_video/scenes/intro.py",
-    "Method": ROOT / "src/prag_video/scenes/method.py",
-    "Conclusion": ROOT / "src/prag_video/scenes/conclusion.py",
+    "SceneOne": ROOT / "src/prag_video/scenes/scene_one.py",
+    "SceneTwo": ROOT / "src/prag_video/scenes/scene_two.py",
 }
 
 
@@ -25,7 +24,10 @@ def render(scene: str, quality: str | None) -> None:
 
 
 def concatenate() -> None:
-    videos = [ROOT / f"media/videos/{name.lower()}/1080p30/{name}.mp4" for name in SCENES]
+    videos = [
+        ROOT / f"media/videos/{scene_path.stem}/1080p30/{name}.mp4"
+        for name, scene_path in SCENES.items()
+    ]
     missing = [path for path in videos if not path.exists()]
     if missing:
         formatted = "\n".join(f"  {path.relative_to(ROOT)}" for path in missing)

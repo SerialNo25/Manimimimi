@@ -1,7 +1,6 @@
 """Independently renderable PRAG scenes."""
 
-from prag_video.scenes.conclusion import Conclusion
-from prag_video.scenes.intro import Intro
-from prag_video.scenes.method import Method
+from prag_video.scenes.scene_one import SceneOne
+from prag_video.scenes.scene_two import SceneTwo
 
-__all__ = ["Intro", "Method", "Conclusion"]
+__all__ = ["SceneOne", "SceneTwo"]

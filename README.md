@@ -2,8 +2,8 @@
 
 A small [Manim Community](https://www.manim.community/) project for a 90-second
 scientific animation about importance-weighted document encoding for Parametric
-RAG. The source is split into three independently renderable scenes so the
-intro, method, and conclusion can be developed in parallel.
+RAG. It starts with two independently renderable placeholder scenes for
+collaborative development.
 
 ## Install
 
@@ -31,10 +31,10 @@ Render one narrated low-quality preview. The native macOS `say` command uses an
 installed system voice and works offline:
 
 ```bash
-uv run prag-video render Intro --quality l
+uv run prag-video render SceneOne --quality l
 ```
 
-Render all three scenes at the production settings in `manim.cfg`:
+Render both scenes at the production settings in `manim.cfg`:
 
 ```bash
 uv run prag-video render all
@@ -50,7 +50,7 @@ uv run manim src/prag_video/scenes/bonito.py Bonito
 
 ## Export
 
-After rendering all three production scenes, concatenate them and remove the
+After rendering both production scenes, concatenate them and remove the
 placeholder narration without re-timing the animation:
 
 ```bash

@@ -6,8 +6,8 @@ small and use `uv` for Python dependency management.
 
 ## Structure and ownership
 
-- `src/prag_video/scenes/intro.py`, `method.py`, and `conclusion.py` are
-  independent scenes and the main collaboration boundaries.
+- `src/prag_video/scenes/scene_one.py` and `scene_two.py` are independent
+  placeholder scenes and the main collaboration boundaries.
 - `src/prag_video/theme.py` owns all visual constants. Coordinate edits because
   they affect every scene.
 - Put a visual in `components/` only after it is actually reused by scenes.
@@ -75,7 +75,7 @@ Keep scene logic local and extract components only for proven reuse. Every main
 scene must render independently. Avoid machine-specific paths.
 
 Before handing off shared changes, run `uv sync --locked`, import the package,
-render each affected scene, and verify the clean concatenated export when all
-three scene outputs are available. Commit source, configuration, deliberate
+render each affected scene, and verify the clean concatenated export when both
+scene outputs are available. Commit source, configuration, deliberate
 assets, and `uv.lock`; never commit generated video, audio caches, environments,
 or Python caches.
