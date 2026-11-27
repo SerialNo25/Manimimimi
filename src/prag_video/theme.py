@@ -25,4 +25,4 @@ LABEL_SIZE = 22
 TRANSITION_TIME = 0.7
 
 # Native macOS narration speed in words per minute.
-SPEECH_RATE = 190
+SPEECH_RATE = 120
