@@ -60,19 +60,31 @@ class DocumentBlock(VGroup):
 
 
 class LLMBlock(VGroup):
-    """The left edge includes a shallow socket for the adapter connector."""
+    """A plain model block that can open a socket during docking."""
 
     def __init__(self):
         x, y = MODEL_X, BASELINE
+        # Match the socket's vertices so only the inset moves during the morph.
         outline = Polygon(
+            [x - 0.75, y - 0.9, 0], [x + 0.75, y - 0.9, 0],
+            [x + 0.75, y + 0.9, 0], [x - 0.75, y + 0.9, 0],
+            [x - 0.75, y + 0.22, 0], [x - 0.75, y + 0.22, 0],
+            [x - 0.75, y - 0.22, 0], [x - 0.75, y - 0.22, 0],
+            color=VIOLET, fill_color=SURFACE, fill_opacity=1, stroke_width=2,
+        )
+        label = Text("LLM", font=FONT, font_size=32, color=TEXT).move_to([x, y, 0])
+        super().__init__(outline, label)
+
+    def socket_outline(self):
+        """Build the matching cutout at the model's current position."""
+        x, y, _ = self.get_center()
+        return Polygon(
             [x - 0.75, y - 0.9, 0], [x + 0.75, y - 0.9, 0],
             [x + 0.75, y + 0.9, 0], [x - 0.75, y + 0.9, 0],
             [x - 0.75, y + 0.22, 0], [x - 0.55, y + 0.22, 0],
             [x - 0.55, y - 0.22, 0], [x - 0.75, y - 0.22, 0],
             color=VIOLET, fill_color=SURFACE, fill_opacity=1, stroke_width=2,
         )
-        label = Text("LLM", font=FONT, font_size=32, color=TEXT).move_to([x, y, 0])
-        super().__init__(outline, label)
 
 
 class AdapterPiece(Polygon):
@@ -192,6 +204,7 @@ class RAGIntroduction(VoiceoverScene):
         with self.voiceover(text="and became part of the model instead?") as tracker:
             self.play(self.document.animate.move_to(plugged),
                       self.question.animate.move_to(question_target),
+                      Transform(self.model[0], self.model.socket_outline()),
                       run_time=tracker.duration * 0.8)
             self.play(FadeIn(self.outputs), run_time=tracker.duration * 0.2)
 
