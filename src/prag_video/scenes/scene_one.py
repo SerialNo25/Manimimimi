@@ -1,14 +1,16 @@
 """From retrieval at inference time to a document-specific adapter."""
 
+import numpy as np
+
 from manim import (
     LEFT, RIGHT, UP, AnimationGroup, Create, CubicBezier, FadeIn, FadeOut, LaggedStart,
     Polygon, Rectangle, ShowPassingFlash, Succession, Text, Transform,
-    VGroup, linear, smooth, squish_rate_func,
+    VGroup, VMobject, linear, smooth, squish_rate_func,
 )
 from manim_voiceover import VoiceoverScene
 
 from prag_video.theme import (
-    BACKGROUND, DOCUMENT, FONT, GOLD, LABEL_SIZE, SURFACE, TEAL, TEXT,
+    BACKGROUND, DOCUMENT, FONT, GOLD, LABEL_SIZE, SUBTITLE_SIZE, SURFACE, TEAL, TEXT,
     TEXT_MUTED, VIOLET,
 )
 from prag_video.voiceover import MacOSSpeechService
@@ -17,6 +19,9 @@ from prag_video.voiceover import MacOSSpeechService
 FRAME_WIDTH = 10.5
 BASELINE = -0.35
 MODEL_X = 2.5
+MODEL_HEIGHT = 1.4
+MODEL_CORNER_RADIUS = 0.16
+MODEL_COLOR = TEAL
 TOKEN_HEIGHT = 0.48
 TOKEN_FONT_SIZE = LABEL_SIZE * 0.85
 TOKEN_PADDING = 0.075
@@ -32,7 +37,7 @@ ANSWER_CLEAR_TIME = 0.35
 GROWTH_REFLOW_TIME = 0.6
 PRE_GROWTH_PAUSE = 0.2
 QUESTION_COLOR = TEXT_MUTED
-OUTPUT_COLOR = TEAL
+OUTPUT_COLOR = VIOLET
 
 
 class TokenRow(VGroup):
@@ -65,39 +70,66 @@ class LLMBlock(VGroup):
 
     def __init__(self):
         x, y = MODEL_X, BASELINE
-        # Match the socket's vertices so only the inset moves during the morph.
-        outline = Polygon(
-            [x - 0.75, y - 0.9, 0], [x + 0.75, y - 0.9, 0],
-            [x + 0.75, y + 0.9, 0], [x - 0.75, y + 0.9, 0],
-            [x - 0.75, y + 0.22, 0], [x - 0.75, y + 0.22, 0],
-            [x - 0.75, y - 0.22, 0], [x - 0.75, y - 0.22, 0],
-            color=VIOLET, fill_color=SURFACE, fill_opacity=1, stroke_width=2,
-        )
+        outline = self.outline_at(x, y)
         label = Text("LLM", font=FONT, font_size=32, color=TEXT).move_to([x, y, 0])
         super().__init__(outline, label)
+
+    @staticmethod
+    def outline_at(x, y, socket_depth=0):
+        """Identical paths let the socket open without moving the corners."""
+        left, right = x - 0.75, x + 0.75
+        bottom, top = y - MODEL_HEIGHT / 2, y + MODEL_HEIGHT / 2
+        radius = MODEL_CORNER_RADIUS
+        handle = radius * 0.55228475
+        shape = VMobject(color=MODEL_COLOR, fill_color=SURFACE,
+                         fill_opacity=1, stroke_width=2)
+        def point(px, py):
+            return np.array([px, py, 0])
+
+        shape.start_new_path(point(left + radius, bottom))
+        shape.add_line_to(point(right - radius, bottom))
+        shape.add_cubic_bezier_curve_to(
+            point(right - radius + handle, bottom),
+            point(right, bottom + radius - handle), point(right, bottom + radius))
+        shape.add_line_to(point(right, top - radius))
+        shape.add_cubic_bezier_curve_to(
+            point(right, top - radius + handle),
+            point(right - radius + handle, top), point(right - radius, top))
+        shape.add_line_to(point(left + radius, top))
+        shape.add_cubic_bezier_curve_to(
+            point(left + radius - handle, top),
+            point(left, top - radius + handle), point(left, top - radius))
+        for vertex in (
+            [left, y + 0.22, 0], [left + socket_depth, y + 0.22, 0],
+            [left + socket_depth, y - 0.22, 0], [left, y - 0.22, 0],
+            [left, bottom + radius, 0],
+        ):
+            shape.add_line_to(np.array(vertex))
+        shape.add_cubic_bezier_curve_to(
+            point(left, bottom + radius - handle),
+            point(left + radius - handle, bottom), point(left + radius, bottom))
+        shape.close_path()
+        return shape
 
     def socket_outline(self):
         """Build the matching cutout at the model's current position."""
         x, y, _ = self.get_center()
-        return Polygon(
-            [x - 0.75, y - 0.9, 0], [x + 0.75, y - 0.9, 0],
-            [x + 0.75, y + 0.9, 0], [x - 0.75, y + 0.9, 0],
-            [x - 0.75, y + 0.22, 0], [x - 0.55, y + 0.22, 0],
-            [x - 0.55, y - 0.22, 0], [x - 0.75, y - 0.22, 0],
-            color=VIOLET, fill_color=SURFACE, fill_opacity=1, stroke_width=2,
-        )
+        return self.outline_at(x, y, socket_depth=0.2)
 
 
-class AdapterPiece(Polygon):
-    """A rectangular adapter with one connector on its right edge."""
+class AdapterPiece(VGroup):
+    """A labeled document adapter with one connector on its right edge."""
 
     def __init__(self):
-        super().__init__(
+        outline = Polygon(
             [-0.65, -0.55, 0], [0.45, -0.55, 0], [0.45, -0.22, 0],
             [0.65, -0.22, 0], [0.65, 0.22, 0], [0.45, 0.22, 0],
             [0.45, 0.55, 0], [-0.65, 0.55, 0],
             color=DOCUMENT, fill_color=SURFACE, fill_opacity=1, stroke_width=2,
         )
+        label = Text("Doc.", font=FONT, font_size=LABEL_SIZE, color=TEXT)
+        label.move_to(LEFT * 0.1)
+        super().__init__(outline, label)
 
 
 class AttentionAnimator:
@@ -155,18 +187,23 @@ class RAGIntroduction(VoiceoverScene):
         self.camera.frame_width = max(FRAME_WIDTH, expanded_width + 2 * FRAME_MARGIN)
         self.camera.frame_height = self.camera.frame_width * 9 / 16
         self.camera.frame_center = [initial_center, 0, 0]
+        self.rag_title = Text("RAG", font=FONT, font_size=SUBTITLE_SIZE, color=TEXT)
+        self.rag_title.move_to([initial_center, self.camera.frame_height / 2 - 0.55, 0])
 
     def animate_document_insertion(self):
         question_box = DocumentBlock(self.question.width, "Question", QUESTION_COLOR)
         question_box.move_to(self.question)
         document_box = DocumentBlock(self.document.width).move_to(self.document).shift(UP * 1.55)
         joined_doc = document_box.copy().move_to(self.document)
-        with self.voiceover(text="To answer it, in a RAG system, the Large Language Model reads the whole document alongside the question.") as tracker:
-            self.play(FadeIn(question_box), FadeIn(self.model), run_time=tracker.duration * 0.22)
-            self.play(FadeIn(document_box), run_time=tracker.duration * 0.16)
-            self.play(document_box.animate.move_to(joined_doc), run_time=tracker.duration * 0.25)
+        with self.voiceover(text="To answer it, in a") as tracker:
+            self.play(FadeIn(question_box), FadeIn(self.model), run_time=tracker.duration)
+        # A speech boundary puts the title on "RAG" with the offline service.
+        with self.voiceover(text="RAG system, the Large Language Model reads the whole document alongside the question.") as tracker:
+            self.play(FadeIn(self.rag_title), run_time=tracker.duration * 0.12)
+            self.play(FadeIn(document_box), run_time=tracker.duration * 0.2)
+            self.play(document_box.animate.move_to(joined_doc), run_time=tracker.duration * 0.3)
             self.play(Transform(document_box, self.document),
-                      Transform(question_box, self.question), run_time=tracker.duration * 0.37)
+                      Transform(question_box, self.question), run_time=tracker.duration * 0.38)
         self.remove(document_box, question_box)
         self.add(self.document, self.question)
 
@@ -219,7 +256,8 @@ class RAGIntroduction(VoiceoverScene):
         adapter = AdapterPiece().move_to(self.document)
         # Clause-level segments align the beats with offline speech.
         with self.voiceover(text="But what if the document stopped being re-read,") as tracker:
-            self.play(FadeOut(self.outputs), Transform(self.document, adapter),
+            self.play(FadeOut(self.outputs), FadeOut(self.rag_title),
+                      Transform(self.document, adapter),
                       run_time=tracker.duration)
         plugged = adapter.copy().move_to([self.model.get_center()[0] - 1.2, BASELINE, 0])
         question_target = self.question.copy().next_to(plugged, LEFT, buff=0.4)
