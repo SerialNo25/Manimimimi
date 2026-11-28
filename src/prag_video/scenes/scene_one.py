@@ -3,15 +3,15 @@
 import numpy as np
 
 from manim import (
-    LEFT, RIGHT, UP, AnimationGroup, Create, CubicBezier, FadeIn, FadeOut, LaggedStart,
-    Polygon, Rectangle, ShowPassingFlash, Succession, Text, Transform,
+    DOWN, LEFT, RIGHT, UP, AnimationGroup, Create, CubicBezier, FadeIn, FadeOut, LaggedStart,
+    Line, Polygon, RoundedRectangle, ShowPassingFlash, Succession, Text, Transform,
     VGroup, VMobject, linear, smooth, squish_rate_func,
 )
 from manim_voiceover import VoiceoverScene
 
 from prag_video.theme import (
     BACKGROUND, DOCUMENT, FONT, GOLD, LABEL_SIZE, SUBTITLE_SIZE, SURFACE, TEAL, TEXT,
-    TEXT_MUTED, VIOLET,
+    PARAMETERS, TEXT_MUTED, VIOLET,
 )
 from prag_video.voiceover import MacOSSpeechService
 
@@ -26,14 +26,14 @@ TOKEN_HEIGHT = 0.48
 TOKEN_FONT_SIZE = LABEL_SIZE * 0.85
 TOKEN_PADDING = 0.075
 TOKEN_GAP = 0.055
-CONTEXT_GAP = 0.14
+CONTEXT_GAP = 0.3
 FRAME_MARGIN = 0.65
 DOCUMENT_TOKENS = ("Ice", "is", "a", "cold", "…")
 EXPANDED_DOCUMENT_TOKENS = ("Ice", "is", "a", "cold", "solid", "that", "melts", "…")
 QUESTION_TOKENS = ("Is", "ice", "cold", "?")
 OUTPUT_TOKENS = ("Yes,", "it", "is", "…")
 MIN_GENERATION_STEP = 1.0
-ANSWER_CLEAR_TIME = 0.35
+ANSWER_CLEAR_TIME = 0.5
 GROWTH_REFLOW_TIME = 0.6
 PRE_GROWTH_PAUSE = 0.2
 QUESTION_COLOR = TEXT_MUTED
@@ -55,9 +55,10 @@ class TokenRow(VGroup):
             text.remove(reference)
             text.shift(UP * -reference_y).set_x(0)
             text.text = label
-            box = Rectangle(width=text.width + 2 * TOKEN_PADDING,
-                            height=TOKEN_HEIGHT, color=color,
-                            fill_color=SURFACE, fill_opacity=1, stroke_width=1.5)
+            box = RoundedRectangle(width=text.width + 2 * TOKEN_PADDING,
+                                   height=TOKEN_HEIGHT, corner_radius=0.045,
+                                   color=color, fill_color=SURFACE,
+                                   fill_opacity=1, stroke_width=1.25)
             tokens.append(VGroup(box, text))
         super().__init__(*tokens)
         self.arrange(RIGHT, buff=TOKEN_GAP)
@@ -65,8 +66,9 @@ class TokenRow(VGroup):
 
 class DocumentBlock(VGroup):
     def __init__(self, width=2.0, label="Document", color=DOCUMENT):
-        box = Rectangle(width=width, height=TOKEN_HEIGHT, color=color,
-                        fill_color=SURFACE, fill_opacity=1, stroke_width=2)
+        box = RoundedRectangle(width=width, height=TOKEN_HEIGHT,
+                               corner_radius=0.045, color=color,
+                               fill_color=SURFACE, fill_opacity=1, stroke_width=1.5)
         text = Text(label, font=FONT, font_size=TOKEN_FONT_SIZE, color=TEXT)
         if text.width > width - 2 * TOKEN_PADDING:
             text.scale_to_fit_width(width - 2 * TOKEN_PADDING)
@@ -79,7 +81,7 @@ class LLMBlock(VGroup):
     def __init__(self):
         x, y = MODEL_X, BASELINE
         outline = self.outline_at(x, y)
-        label = Text("LLM", font=FONT, font_size=32, color=TEXT).move_to([x, y, 0])
+        label = Text("LLM", font=FONT, font_size=SUBTITLE_SIZE, color=TEXT).move_to([x, y, 0])
         super().__init__(outline, label)
 
     @staticmethod
@@ -133,7 +135,7 @@ class AdapterPiece(VGroup):
             [-0.65, -0.55, 0], [0.45, -0.55, 0], [0.45, -0.22, 0],
             [0.65, -0.22, 0], [0.65, 0.22, 0], [0.45, 0.22, 0],
             [0.45, 0.55, 0], [-0.65, 0.55, 0],
-            color=DOCUMENT, fill_color=SURFACE, fill_opacity=1, stroke_width=2,
+            color=PARAMETERS, fill_color=SURFACE, fill_opacity=1, stroke_width=2,
         )
         label = Text("Doc.", font=FONT, font_size=LABEL_SIZE, color=TEXT)
         label.move_to(LEFT * 0.1)
@@ -148,10 +150,9 @@ class AttentionAnimator:
         arcs = VGroup()
         end = target.get_top() + UP * 0.05
         longest_span = max(abs(end[0] - token.get_top()[0]) for token in context)
-        # Scale a shared Bezier profile to keep the fan nested and capped at
-        # 1.75 token heights. Diagonal handles give a roughly 60-degree exit.
-        max_rise = 1.75 * TOKEN_HEIGHT - 0.05
-        for i, token in enumerate(context):
+        # A nested fan clears the model's upper edge while leaving title space.
+        max_rise = 2.2 * TOKEN_HEIGHT
+        for token in context:
             start = token.get_top() + UP * 0.05
             height = max_rise / 0.75 * abs(end[0] - start[0]) / longest_span
             inset = 0.6 * height * RIGHT
@@ -159,8 +160,9 @@ class AttentionAnimator:
                               end - inset + UP * height, end)
             # Carry source colors through the links; gold marks the key fact.
             color = GOLD if token[1].text == "cold" else token[0].get_stroke_color()
-            arc.set_stroke(color, width=1 + (i % 3) * 0.3,
-                           opacity=0.25 + (i % 4) * 0.08)
+            important = token[1].text == "cold"
+            arc.set_stroke(color, width=1.6 if important else 1.1,
+                           opacity=0.65 if important else 0.38)
             arcs.add(arc)
         return arcs
 
@@ -196,7 +198,20 @@ class RAGIntroduction(VoiceoverScene):
         self.camera.frame_height = self.camera.frame_width * 9 / 16
         self.camera.frame_center = [initial_center, 0, 0]
         self.rag_title = Text("RAG", font=FONT, font_size=SUBTITLE_SIZE, color=TEXT)
-        self.rag_title.move_to([initial_center, self.camera.frame_height / 2 - 0.55, 0])
+        self.rag_title.move_to([initial_center, self.camera.frame_height / 2 - 0.85, 0])
+        self.document_caption = self.context_caption(self.document, "Document", DOCUMENT)
+        self.question_caption = self.context_caption(self.question, "Question", QUESTION_COLOR)
+        self.answer_caption = self.context_caption(self.outputs, "Answer", OUTPUT_COLOR)
+
+    @staticmethod
+    def context_caption(row, label, color):
+        """Quiet grouping marks keep token roles readable after unboxing."""
+        rule = Line(LEFT * row.width / 2, RIGHT * row.width / 2,
+                    color=color, stroke_width=1, stroke_opacity=0.45)
+        rule.next_to(row, DOWN, buff=0.18)
+        text = Text(label, font=FONT, font_size=TOKEN_FONT_SIZE,
+                    color=TEXT_MUTED).next_to(rule, DOWN, buff=0.12)
+        return VGroup(rule, text)
 
     def animate_document_insertion(self):
         question_box = DocumentBlock(self.question.width, "Question", QUESTION_COLOR)
@@ -204,14 +219,17 @@ class RAGIntroduction(VoiceoverScene):
         document_box = DocumentBlock(self.document.width).move_to(self.document).shift(UP * 1.55)
         joined_doc = document_box.copy().move_to(self.document)
         with self.voiceover(text="To answer it, in a") as tracker:
-            self.play(FadeIn(question_box), FadeIn(self.model), run_time=tracker.duration)
+            self.play(FadeIn(question_box, shift=RIGHT * 0.1),
+                      FadeIn(self.model), run_time=tracker.duration)
         # A speech boundary puts the title on "RAG" with the offline service.
         with self.voiceover(text="RAG system, the Large Language Model reads the whole document alongside the question.") as tracker:
             self.play(FadeIn(self.rag_title), run_time=tracker.duration * 0.12)
-            self.play(FadeIn(document_box), run_time=tracker.duration * 0.2)
+            self.play(FadeIn(document_box, shift=DOWN * 0.12), run_time=tracker.duration * 0.2)
             self.play(document_box.animate.move_to(joined_doc), run_time=tracker.duration * 0.3)
             self.play(Transform(document_box, self.document),
-                      Transform(question_box, self.question), run_time=tracker.duration * 0.38)
+                      Transform(question_box, self.question),
+                      FadeIn(self.document_caption), FadeIn(self.question_caption),
+                      run_time=tracker.duration * 0.38)
         self.remove(document_box, question_box)
         self.add(self.document, self.question)
 
@@ -222,21 +240,24 @@ class RAGIntroduction(VoiceoverScene):
         for token in outputs:
             arcs = AttentionAnimator.arcs(context, token)
             flows = []
-            for i, arc in enumerate(arcs):
-                # Offset pulses independently without changing the token beat.
-                pulse_start = 0.04 + 0.22 * ((i * 7) % 11) / 10
-                pulse_end = 0.88 + 0.1 * ((i * 3) % 7) / 6
+            for arc in arcs:
+                # Consistent staggering reads as a single gathering of context.
+                pulse_start = 0.08
+                pulse_end = 0.9
                 flows.append(AnimationGroup(
                     Succession(Create(arc, run_time=0.65), FadeOut(arc, run_time=0.35)),
-                    ShowPassingFlash(arc.copy().set_stroke(width=1.25, opacity=0.42),
-                                     time_width=0.12, run_time=1,
+                    ShowPassingFlash(arc.copy().set_stroke(width=1.8, opacity=0.8),
+                                     time_width=0.16, run_time=1,
                                      rate_func=squish_rate_func(linear, pulse_start, pulse_end)),
                 ))
-            self.play(
+            animations = [
                 LaggedStart(*flows, lag_ratio=0.035),
-                FadeIn(token, rate_func=squish_rate_func(smooth, 0.55, 0.9)),
-                run_time=step,
-            )
+                FadeIn(token, shift=RIGHT * 0.06,
+                       rate_func=squish_rate_func(smooth, 0.55, 0.9)),
+            ]
+            if token is outputs[0]:
+                animations.append(FadeIn(self.answer_caption))
+            self.play(*animations, run_time=step)
             context.append(token)
 
     def animate_token_generation(self):
@@ -245,15 +266,32 @@ class RAGIntroduction(VoiceoverScene):
 
     def animate_document_growth(self):
         expanded = self.expanded_document
-        self.play(FadeOut(self.outputs), run_time=ANSWER_CLEAR_TIME)
+        self.play(FadeOut(self.outputs), FadeOut(self.answer_caption),
+                  run_time=ANSWER_CLEAR_TIME)
         self.play(self.document.animate.shift(self.growth_shift),
                   self.question.animate.shift(self.growth_shift),
                   self.model.animate.shift(self.growth_shift),
+                  self.document_caption.animate.shift(self.growth_shift),
+                  self.question_caption.animate.shift(self.growth_shift),
                   run_time=GROWTH_REFLOW_TIME)
         self.outputs.shift(self.growth_shift)
+        self.answer_caption.shift(self.growth_shift)
         self.wait(PRE_GROWTH_PAUSE)
         with self.voiceover(text="As the document grows,") as tracker:
-            self.play(Transform(self.document, expanded), run_time=tracker.duration)
+            # Preserve the existing words instead of morphing five text boxes
+            # into eight, which produces unreadable overlapping glyphs.
+            self.play(
+                *(Transform(source, target, rate_func=squish_rate_func(smooth, 0, 0.6))
+                  for source, target in zip(self.document[:4], expanded[:4])),
+                Transform(self.document[-1], expanded[-1],
+                          rate_func=squish_rate_func(smooth, 0, 0.6)),
+                FadeIn(VGroup(*expanded[4:-1]), shift=RIGHT * 0.12,
+                       rate_func=squish_rate_func(smooth, 0.6, 1)),
+                Transform(self.document_caption,
+                          self.context_caption(expanded, "Document", DOCUMENT)),
+                run_time=tracker.duration,
+            )
+        self.remove(*expanded[4:-1])
         self.remove(self.document)
         self.document = expanded
         self.add(self.document)
@@ -264,17 +302,35 @@ class RAGIntroduction(VoiceoverScene):
         adapter = AdapterPiece().move_to(self.document)
         # Clause-level segments align the beats with offline speech.
         with self.voiceover(text="But what if the document stopped being re-read,") as tracker:
-            self.play(FadeOut(self.outputs), FadeOut(self.rag_title),
-                      Transform(self.document, adapter),
+            self.play(FadeOut(self.outputs), FadeOut(self.answer_caption),
+                      FadeOut(self.rag_title), FadeOut(self.document_caption),
+                      self.document.animate.stretch_to_fit_width(adapter.width)
+                          .move_to(adapter).set_opacity(0),
+                      FadeIn(adapter, rate_func=squish_rate_func(smooth, 0.45, 0.85)),
                       run_time=tracker.duration)
+        self.remove(self.document)
+        self.document = adapter
         plugged = adapter.copy().move_to([self.model.get_center()[0] - 1.2, BASELINE, 0])
         question_target = self.question.copy().next_to(plugged, LEFT, buff=0.4)
+        # Rebalance the compact pipeline once the long document is gone.
+        final_bounds = VGroup(question_target, plugged, self.model.copy(), self.outputs.copy())
+        final_shift = RIGHT * (self.camera.frame_center[0] - final_bounds.get_center()[0])
+        plugged.shift(final_shift)
+        question_target.shift(final_shift)
+        model_outline = self.model.socket_outline().shift(final_shift)
+        final_outputs = self.outputs.copy().shift(final_shift)
         with self.voiceover(text="and became part of the model instead?") as tracker:
             self.play(self.document.animate.move_to(plugged),
                       self.question.animate.move_to(question_target),
-                      Transform(self.model[0], self.model.socket_outline()),
+                      Transform(self.question_caption,
+                                self.context_caption(question_target, "Question", QUESTION_COLOR)),
+                      Transform(self.model[0], model_outline),
+                      self.model[1].animate.shift(final_shift),
                       run_time=tracker.duration * 0.8)
-            self.play(FadeIn(self.outputs), run_time=tracker.duration * 0.2)
+            self.outputs.move_to(final_outputs)
+            self.answer_caption.move_to(self.context_caption(self.outputs, "Answer", OUTPUT_COLOR))
+            self.play(FadeIn(self.outputs), FadeIn(self.answer_caption),
+                      run_time=tracker.duration * 0.2)
 
 
 # Preserve the project's existing render and concatenation entry point.
