@@ -1,11 +1,13 @@
 """From retrieval at inference time to a document-specific adapter."""
 
 import numpy as np
+from contextlib import contextmanager
+from types import SimpleNamespace
 
 from manim import (
     DOWN, LEFT, RIGHT, UP, AnimationGroup, Create, CubicBezier, FadeIn, FadeOut, LaggedStart,
     Line, Polygon, RoundedRectangle, ShowPassingFlash, Succession, Text, Transform,
-    VGroup, VMobject, linear, smooth, squish_rate_func,
+    VGroup, VMobject, config, linear, logger, smooth, squish_rate_func,
 )
 from manim_voiceover import VoiceoverScene
 
@@ -13,7 +15,22 @@ from prag_video.theme import (
     BACKGROUND, DOCUMENT, FONT, GOLD, LABEL_SIZE, SUBTITLE_SIZE, SURFACE, TEAL, TEXT,
     PARAMETERS, TEXT_MUTED, VIOLET,
 )
-from prag_video.voiceover import MacOSSpeechService
+from prag_video.voiceover import scene_one_speech_service, safe_run_time
+from prag_video.prerecorded import PrerecordedSpeechService
+
+
+NARRATION = (
+    "We've all done it a thousand times. Attach a document. Ask a question. To answer it, in a",
+    "RAG system, the Large Language Model reads the whole document alongside the question.",
+    "Each token it generates attends to the whole document.",
+    "Make the document bigger, and",
+    "that cost grows with it.",
+    "But what if the document stopped being re-read,",
+    "and became part of the model instead?",
+)
+RECORDED_SCRIPT = " ".join(
+    f"<bookmark mark='beat_{index}'/>{line}" for index, line in enumerate(NARRATION)
+) + f"<bookmark mark='beat_{len(NARRATION)}'/>"
 
 # Layout and visual tuning for the first preview.
 FRAME_WIDTH = 10.5
@@ -170,14 +187,49 @@ class AttentionAnimator:
 class RAGIntroduction(VoiceoverScene):
     def construct(self):
         self.setup_scene()
+        self._narration_index = 0
+        if isinstance(self.speech_service, PrerecordedSpeechService):
+            # One audio block keeps the complete recording continuous, even
+            # across fixed-duration animations between the visual sections.
+            with self.voiceover(text=RECORDED_SCRIPT) as tracker:
+                self._recorded_tracker = tracker
+                self.animate_sections()
+        else:
+            self.animate_sections()
+
+    def animate_sections(self):
         self.animate_document_insertion()
         self.animate_token_generation()
         self.animate_document_growth()
         self.animate_parametric_transition()
 
+    @contextmanager
+    def narration(self, text):
+        """Keep synthetic clauses; budget recorded beats from the shared track."""
+        tracker = getattr(self, "_recorded_tracker", None)
+        if tracker is None:
+            with self.voiceover(text=text) as synthetic:
+                yield synthetic
+            return
+        index = self._narration_index
+        self._narration_index += 1
+        self.wait_until_bookmark(f"beat_{index}")
+        end = tracker.bookmark_times[f"beat_{index + 1}"]
+        duration = safe_run_time(end - self.renderer.time, f"Narration beat {index}")
+        yield SimpleNamespace(
+            duration=duration,
+            time_until_bookmark=tracker.time_until_bookmark,
+            get_remaining_duration=tracker.get_remaining_duration,
+            bookmark_times=tracker.bookmark_times,
+        )
+        if self.renderer.time - end > 1 / config.frame_rate:
+            logger.warning("Narration beat %d missed its end bookmark by %.3fs",
+                           index, self.renderer.time - end)
+        self.safe_wait(end - self.renderer.time)
+
     def setup_scene(self):
         self.camera.background_color = BACKGROUND
-        self.set_speech_service(MacOSSpeechService())
+        self.set_speech_service(scene_one_speech_service())
         self.model = LLMBlock()
         self.document = TokenRow(DOCUMENT_TOKENS, DOCUMENT)
         self.question = TokenRow(QUESTION_TOKENS, QUESTION_COLOR)
@@ -218,11 +270,11 @@ class RAGIntroduction(VoiceoverScene):
         question_box.move_to(self.question)
         document_box = DocumentBlock(self.document.width).move_to(self.document).shift(UP * 1.55)
         joined_doc = document_box.copy().move_to(self.document)
-        with self.voiceover(text="To answer it, in a") as tracker:
+        with self.narration(text="To answer it, in a") as tracker:
             self.play(FadeIn(question_box, shift=RIGHT * 0.1),
                       FadeIn(self.model), run_time=tracker.duration)
         # A speech boundary puts the title on "RAG" with the offline service.
-        with self.voiceover(text="RAG system, the Large Language Model reads the whole document alongside the question.") as tracker:
+        with self.narration(text="RAG system, the Large Language Model reads the whole document alongside the question.") as tracker:
             self.play(FadeIn(self.rag_title), run_time=tracker.duration * 0.12)
             self.play(FadeIn(document_box, shift=DOWN * 0.12), run_time=tracker.duration * 0.2)
             self.play(document_box.animate.move_to(joined_doc), run_time=tracker.duration * 0.3)
@@ -236,7 +288,8 @@ class RAGIntroduction(VoiceoverScene):
     def generate(self, duration, outputs):
         context = list(self.document) + list(self.question)
         # Give each prediction a readable beat even for a short spoken clause.
-        step = max(duration / len(outputs), MIN_GENERATION_STEP)
+        minimum = 0 if hasattr(self, "_recorded_tracker") else MIN_GENERATION_STEP
+        step = safe_run_time(max(duration / len(outputs), minimum), "Token generation")
         for token in outputs:
             arcs = AttentionAnimator.arcs(context, token)
             flows = []
@@ -261,7 +314,7 @@ class RAGIntroduction(VoiceoverScene):
             context.append(token)
 
     def animate_token_generation(self):
-        with self.voiceover(text="Each token it generates attends to the whole document.") as tracker:
+        with self.narration(text="Each token it generates attends to the whole document.") as tracker:
             self.generate(tracker.duration, self.outputs)
 
     def animate_document_growth(self):
@@ -277,7 +330,7 @@ class RAGIntroduction(VoiceoverScene):
         self.outputs.shift(self.growth_shift)
         self.answer_caption.shift(self.growth_shift)
         self.wait(PRE_GROWTH_PAUSE)
-        with self.voiceover(text="As the document grows,") as tracker:
+        with self.narration(text="As the document grows,") as tracker:
             self.play(
                 Transform(self.document, expanded, rate_func=smooth),
                 Transform(self.document_caption,
@@ -288,13 +341,13 @@ class RAGIntroduction(VoiceoverScene):
         self.remove(self.document)
         self.document = expanded
         self.add(self.document)
-        with self.voiceover(text="that cost grows with it.") as tracker:
+        with self.narration(text="that cost grows with it.") as tracker:
             self.generate(tracker.duration, self.outputs)
 
     def animate_parametric_transition(self):
         adapter = AdapterPiece().move_to(self.document)
         # Clause-level segments align the beats with offline speech.
-        with self.voiceover(text="But what if the document stopped being re-read,") as tracker:
+        with self.narration(text="But what if the document stopped being re-read,") as tracker:
             self.play(FadeOut(self.outputs), FadeOut(self.answer_caption),
                       FadeOut(self.rag_title), FadeOut(self.document_caption),
                       Transform(self.document, adapter, rate_func=smooth),
@@ -311,7 +364,7 @@ class RAGIntroduction(VoiceoverScene):
         question_target.shift(final_shift)
         model_outline = self.model.socket_outline().shift(final_shift)
         final_outputs = self.outputs.copy().shift(final_shift)
-        with self.voiceover(text="and became part of the model instead?") as tracker:
+        with self.narration(text="and became part of the model instead?") as tracker:
             self.play(self.document.animate.move_to(plugged),
                       self.question.animate.move_to(question_target),
                       Transform(self.question_caption,

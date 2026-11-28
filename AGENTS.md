@@ -16,8 +16,9 @@ small and use `uv` for Python dependency management.
 - Keep `hello_manim.py` as the legacy reference. `Bonito` is a standalone
   themed voiceover-timing example; it need not mirror the legacy animation.
 
-Do not add local ML models, Whisper, GPU dependencies, API keys, music, sound
-effects, microphone capture, or audio-processing infrastructure.
+Whisper/stable-ts are optional and authorized for prerecorded narration only.
+Do not add GPU dependencies, cloud services, API keys, music, sound effects,
+microphone capture, or unrelated audio-processing infrastructure.
 
 ## Neural Nocturne
 
@@ -62,6 +63,16 @@ with self.voiceover(text="Narration text.") as tracker:
 Use `SPEECH_RATE` from `prag_video.theme` as the project-wide words-per-minute
 setting. Keep narration split into visual sections so timing changes do not
 accumulate across scene boundaries.
+
+Scene One selects Say or `PrerecordedSpeechService` through `NARRATION_SOURCE`
+in the theme (or `PRAG_NARRATION_SOURCE` in the environment). Human narration
+is at `media/voiceovers/human-narrations/VO.wav`. Use one outer voiceover block
+for continuous scene audio and standard `<bookmark mark='name'/>` timing.
+Raw transcription caches must depend on audio content and transcription
+configuration, never script, bookmarks or animation code. Keep manual bookmark
+corrections separate. Use `safe_run_time` or `play_until_bookmark` for deadlines
+that can expire; never pass nonpositive runtimes to animations. Install the
+optional backend with `uv sync --extra transcribe`; base installs retain Say.
 
 Generate clean final video by stripping the audio stream during concatenation;
 never change animation durations to remove narration. Generated speech belongs in

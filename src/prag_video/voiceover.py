@@ -1,11 +1,15 @@
 """Offline voiceover using the native macOS speech synthesizer."""
 
 from pathlib import Path
+from math import isfinite
+import os
 import shutil
 import subprocess
 from sys import platform
 
 from manim_voiceover.services.base import SpeechService
+from manim_voiceover.helper import remove_bookmarks
+from manim import config, logger
 
 from prag_video.theme import SPEECH_RATE
 
@@ -53,7 +57,7 @@ class MacOSSpeechService(SpeechService):
         command = ["say", "-r", str(self.rate)]
         if self.voice:
             command.extend(["-v", self.voice])
-        command.extend(["-o", str(synthesis_file), text])
+        command.extend(["-o", str(synthesis_file), remove_bookmarks(text)])
 
         try:
             subprocess.run(command, check=True)
@@ -77,3 +81,41 @@ class MacOSSpeechService(SpeechService):
             "input_data": input_data,
             "original_audio": audio_path,
         }
+
+
+def scene_one_speech_service():
+    """Select narration through the shared theme (or a render-time override)."""
+    from prag_video import theme
+
+    source = os.environ.get("PRAG_NARRATION_SOURCE", theme.NARRATION_SOURCE)
+    if source == "say":
+        return MacOSSpeechService()
+    if source != "prerecorded":
+        raise ValueError("NARRATION_SOURCE must be 'say' or 'prerecorded'")
+    from prag_video.prerecorded import PrerecordedSpeechService
+
+    root = Path(__file__).resolve().parents[2]
+    return PrerecordedSpeechService(
+        root / theme.SCENE_ONE_RECORDING,
+        model=theme.TRANSCRIPTION_MODEL,
+        transcription_options=theme.TRANSCRIPTION_OPTIONS,
+        bookmark_overrides=theme.SCENE_ONE_BOOKMARK_OVERRIDES,
+    )
+
+
+def safe_run_time(duration, label="animation"):
+    """Keep expired/too-short timing constraints out of Manim's play calls."""
+    if not isfinite(duration):
+        raise ValueError(f"{label} duration must be finite")
+    minimum = 1 / config.frame_rate
+    if duration < minimum:
+        logger.warning("%s has only %.3fs available; using one frame (%.3fs). "
+                       "Move its bookmark or shorten the preceding animation.",
+                       label, duration, minimum)
+    return max(float(duration), minimum)
+
+
+def play_until_bookmark(scene, tracker, mark, *animations, offset=0, **kwargs):
+    """Finish at a bookmark plus an optional signed offset; warn if too late."""
+    remaining = tracker.bookmark_times[mark] - scene.renderer.time + offset
+    scene.play(*animations, run_time=safe_run_time(remaining, f"Bookmark {mark!r}"), **kwargs)
