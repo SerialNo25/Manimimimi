@@ -11,6 +11,11 @@ dependencies = [
     "setuptools>=75,<81",
 ]
 
+[project.optional-dependencies]
+# The 0.3.7 transcribe extra pins an obsolete Whisper release. Use the same
+# backend with current Python/macOS-compatible releases instead.
+transcribe = ["openai-whisper>=20240930", "stable-ts>=2.19,<3"]
+
 [project.scripts]
 prag-video = "prag_video.main:main"
 

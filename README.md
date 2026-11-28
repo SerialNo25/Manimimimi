@@ -2,7 +2,7 @@
 
 A small [Manim Community](https://www.manim.community/) project for a 90-second
 scientific animation about importance-weighted document encoding for Parametric
-RAG. It starts with two independently renderable placeholder scenes for
+RAG. It has two independently renderable scenes for
 collaborative development.
 
 ## Install
@@ -61,6 +61,8 @@ The command writes `output/prag_video.mp4`. It copies the rendered video streams
 and omits audio, so the edit has exactly the same timing as the narrated
 previews. Manim and Manim Voiceover cache generated files beneath `media/`;
 both `media/` and `output/` are ignored by Git.
+Concatenation removes all narration, including human recordings, for the
+Final Cut Pro workflow. Individual scene renders retain the narration.
 
 The shared speech service converts `say`'s native AIFF output to the MP3 cache
 format required by Manim Voiceover. The generated files remain inside the
@@ -70,5 +72,81 @@ Set the project-wide narration speed with `SPEECH_RATE` in
 `src/prag_video/theme.py`. The value is expressed in words per minute and is
 included in the voiceover cache key.
 
-The placeholder scenes establish the shared theme and voiceover workflow only.
-They do not contain the final scientific narrative.
+## Human narration and bookmarks
+
+Scene One supports a complete external recording at
+`media/voiceovers/human-narrations/VO.wav`. Install the optional local
+transcription backend (Whisper and stable-ts, the backend used by Manim
+Voiceover):
+
+```bash
+uv sync --locked --extra transcribe
+PRAG_NARRATION_SOURCE=prerecorded uv run --extra transcribe prag-video render SceneOne --quality l
+```
+
+Alternatively set `NARRATION_SOURCE = "prerecorded"` in `theme.py`. Set it to
+`"say"` for rapid synthetic previews. `SCENE_ONE_RECORDING`,
+`TRANSCRIPTION_MODEL` (default `base`) and `TRANSCRIPTION_OPTIONS` are configured
+there too. Transcription runs on CPU; the first use downloads model weights and
+then works locally without API keys. No microphone recorder is used.
+
+The recording is automatically included in the scene's video. Scene One plays
+it once across all its visual sections, using the bookmarks in `RECORDED_SCRIPT`
+as timing boundaries. Existing fixed animations consume real time in that track.
+The synthetic preview keeps its existing clause-level voiceover blocks.
+
+Raw transcription lives in `media/voiceovers/transcriptions/`, keyed by audio
+content, model, transcription options and backend versions. Replacing audio or
+changing transcription settings invalidates it. Editing animations, script or
+bookmarks only remaps the cached words. MP3 excerpts and alignment data are kept
+separately in the normal ignored voiceover cache. Keep a separate backed-up copy
+of your original recordings: the entire `media/` directory is gitignored.
+
+For another scene, use `PrerecordedSpeechService(path_to_audio)` with the normal
+`set_speech_service()` and `self.voiceover()` interfaces. A single block can span
+the whole scene:
+
+```python
+with self.voiceover(text="A document <bookmark mark='learn'/>becomes knowledge.") as tracker:
+    self.wait_until_bookmark("learn")  # start at a spoken word
+    self.play(animation, run_time=safe_run_time(tracker.get_remaining_duration()))
+```
+
+Import `safe_run_time` and `play_until_bookmark` from `prag_video.voiceover`.
+To finish at a bookmark, including a signed offset, use:
+
+```python
+play_until_bookmark(self, tracker, "learn", animation, offset=-0.2)
+```
+
+For an animation between two bookmarks, wait for the first, then call
+`play_until_bookmark` for the second. Fixed-duration `self.play` calls can be
+mixed in normally. Standard `tracker.time_until_bookmark("learn", buff=0.2)`
+and `tracker.get_remaining_duration()` also work; wrap their runtimes with
+`safe_run_time`. The helpers warn and use one frame when a deadline has expired
+or too little time remains. They cannot recover an already missed deadline.
+`self.safe_wait(tracker.time_until_bookmark("learn", buff=-0.2))` starts early;
+a positive buffer starts late. The standard `wait_until_bookmark` safely ignores
+an already expired bookmark.
+
+For individual timing corrections set `SCENE_ONE_BOOKMARK_OVERRIDES` in the
+theme to a mapping such as `{"beat_1": 7.4}`, or a path to a JSON file containing
+that mapping. Values are seconds in the **original recording**, not scene time.
+Generic services accept the same mapping via `bookmark_overrides=` on the
+constructor or a voiceover block. Corrections must be chronological and inside
+the selected audio range; they never alter raw word timestamps.
+
+For scenes with multiple voiceover blocks the service automatically matches each
+block to the next relevant part of the recording and creates cached MP3 excerpts.
+It never replays the entire file for every block. For repeated/ambiguous phrases,
+use `self.voiceover(text=..., audio_range=(5.0, 10.5))`: no manually exported clips
+are needed. Separate blocks play when entered, so fixed animations between them
+introduce pauses; use one outer voiceover block, as Scene One does, to retain a
+continuous recording. Poor script matches produce warnings; very poor automatic
+range matches fail with a request to correct the script or select a range.
+
+Manim Voiceover 0.3.7's `transcribe` extra pins a 2023 Whisper release. This
+project's optional extra uses current Whisper/stable-ts releases with the same
+backend interface instead. Word-to-script mapping uses Python's standard-library
+sequence matching because the stock tracker only scales character positions;
+unmatched words are interpolated and should be checked by listening.
