@@ -110,7 +110,7 @@ class AttentionAnimator:
         for i, token in enumerate(context):
             start = token.get_top() + UP * 0.05
             # Similar curves nest cleanly: longer connections rise higher.
-            height = 0.35 * abs(end[0] - start[0])
+            height = 0.25 * abs(end[0] - start[0])
             arc = CubicBezier(start, start + UP * height, end + UP * height, end)
             # Carry source colors through the links; gold marks the key fact.
             color = GOLD if token[1].text == "cold" else token[0].get_stroke_color()
@@ -171,14 +171,17 @@ class RAGIntroduction(VoiceoverScene):
         step = max(duration / len(outputs), MIN_GENERATION_STEP)
         for token in outputs:
             arcs = AttentionAnimator.arcs(context, token)
-            flows = [
-                AnimationGroup(
+            flows = []
+            for i, arc in enumerate(arcs):
+                # Offset pulses independently without changing the token beat.
+                pulse_start = 0.04 + 0.22 * ((i * 7) % 11) / 10
+                pulse_end = 0.88 + 0.1 * ((i * 3) % 7) / 6
+                flows.append(AnimationGroup(
                     Succession(Create(arc, run_time=0.65), FadeOut(arc, run_time=0.35)),
-                    ShowPassingFlash(arc.copy().set_stroke(width=1.8, opacity=0.65),
-                                     time_width=0.28, rate_func=linear, run_time=1),
-                )
-                for arc in arcs
-            ]
+                    ShowPassingFlash(arc.copy().set_stroke(width=1.25, opacity=0.42),
+                                     time_width=0.12, run_time=1,
+                                     rate_func=squish_rate_func(linear, pulse_start, pulse_end)),
+                ))
             self.play(
                 LaggedStart(*flows, lag_ratio=0.035),
                 FadeIn(token, rate_func=squish_rate_func(smooth, 0.55, 0.9)),
