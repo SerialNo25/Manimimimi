@@ -13,15 +13,21 @@ from prag_video.theme import (
 from prag_video.voiceover import MacOSSpeechService
 
 # Layout and visual tuning for the first preview.
+FRAME_WIDTH = 10.5
+FRAME_CENTER_X = 0.65
 BASELINE = -0.35
 MODEL_X = 2.5
-TOKEN_WIDTH = 0.47
 TOKEN_HEIGHT = 0.48
-TOKEN_GAP = 0.06
-DOCUMENT_COUNT = 5
-EXPANDED_COUNT = 12
-QUESTION_COUNT = 2
-OUTPUT_COUNT = 3
+TOKEN_FONT_SIZE = LABEL_SIZE * 0.85
+TOKEN_PADDING = 0.075
+TOKEN_GAP = 0.025
+CONTEXT_GAP = 0.0
+FRAME_MARGIN = 0.65
+DOCUMENT_TOKENS = ("Ice", "is", "a", "cold", "…")
+EXPANDED_DOCUMENT_TOKENS = ("Ice", "is", "a", "cold", "solid", "that", "melts", "…")
+QUESTION_TOKENS = ("Is", "ice", "cold", "?")
+OUTPUT_TOKENS = ("Yes,", "it", "is", "…")
+MIN_GENERATION_STEP = 1.0
 QUESTION_COLOR = TEXT_MUTED
 OUTPUT_COLOR = TEAL
 
@@ -29,24 +35,25 @@ OUTPUT_COLOR = TEAL
 class TokenRow(VGroup):
     """A row of independently addressable, boxed representative tokens."""
 
-    def __init__(self, labels, color, width=TOKEN_WIDTH, gap=TOKEN_GAP):
+    def __init__(self, labels, color):
         tokens = []
         for label in labels:
-            box = Rectangle(width=width, height=TOKEN_HEIGHT, color=color,
+            text = Text(label, font=FONT, font_size=TOKEN_FONT_SIZE, color=TEXT)
+            box = Rectangle(width=text.width + 2 * TOKEN_PADDING,
+                            height=TOKEN_HEIGHT, color=color,
                             fill_color=SURFACE, fill_opacity=1, stroke_width=1.5)
-            text = Text(label, font=FONT, font_size=LABEL_SIZE * 0.65, color=TEXT)
-            if text.width > width * 0.8:
-                text.scale_to_fit_width(width * 0.8)
             tokens.append(VGroup(box, text))
         super().__init__(*tokens)
-        self.arrange(RIGHT, buff=gap)
+        self.arrange(RIGHT, buff=TOKEN_GAP)
 
 
 class DocumentBlock(VGroup):
     def __init__(self, width=2.0, label="Document", color=DOCUMENT):
-        box = Rectangle(width=width, height=0.8, color=color,
+        box = Rectangle(width=width, height=TOKEN_HEIGHT, color=color,
                         fill_color=SURFACE, fill_opacity=1, stroke_width=2)
-        text = Text(label, font=FONT, font_size=LABEL_SIZE, color=TEXT)
+        text = Text(label, font=FONT, font_size=TOKEN_FONT_SIZE, color=TEXT)
+        if text.width > width - 2 * TOKEN_PADDING:
+            text.scale_to_fit_width(width - 2 * TOKEN_PADDING)
         super().__init__(box, text)
 
 
@@ -105,20 +112,30 @@ class RAGIntroduction(VoiceoverScene):
 
     def setup_scene(self):
         self.camera.background_color = BACKGROUND
+        self.camera.frame_width = FRAME_WIDTH
+        self.camera.frame_height = FRAME_WIDTH * 9 / 16
+        self.camera.frame_center = [FRAME_CENTER_X, 0, 0]
         self.set_speech_service(MacOSSpeechService())
         self.model = LLMBlock()
-        self.document = TokenRow(["doc"] * DOCUMENT_COUNT, DOCUMENT)
-        self.question = TokenRow(["?"] * QUESTION_COUNT, QUESTION_COLOR)
-        self.input_tokens = VGroup(self.document, self.question).arrange(RIGHT, buff=0.14)
+        self.document = TokenRow(DOCUMENT_TOKENS, DOCUMENT)
+        self.question = TokenRow(QUESTION_TOKENS, QUESTION_COLOR)
+        self.input_tokens = VGroup(self.document, self.question).arrange(RIGHT, buff=CONTEXT_GAP)
         self.input_tokens.next_to(self.model, LEFT, buff=0.3).set_y(BASELINE)
-        self.outputs = TokenRow(["a", "b", "c"][:OUTPUT_COUNT], OUTPUT_COLOR)
+        self.outputs = TokenRow(OUTPUT_TOKENS, OUTPUT_COLOR)
         self.outputs.next_to(self.model, RIGHT, buff=0.35).set_y(BASELINE)
+        self.expanded_document = TokenRow(EXPANDED_DOCUMENT_TOKENS, DOCUMENT)
+        self.expanded_document.next_to(self.question, LEFT, buff=CONTEXT_GAP).set_y(BASELINE)
+        # Fit the widest attention pass while keeping the larger text readable.
+        bounds = VGroup(self.expanded_document, self.input_tokens, self.model, self.outputs)
+        self.camera.frame_width = max(FRAME_WIDTH, bounds.width + 2 * FRAME_MARGIN)
+        self.camera.frame_height = self.camera.frame_width * 9 / 16
+        self.camera.frame_center = [bounds.get_center()[0], 0, 0]
 
     def animate_document_insertion(self):
-        question_box = DocumentBlock(1.6, "Question", QUESTION_COLOR)
+        question_box = DocumentBlock(self.question.width, "Question", QUESTION_COLOR)
         question_box.move_to(self.question)
-        document_box = DocumentBlock(2.0).move_to([-4.6, 1.2, 0])
-        joined_doc = DocumentBlock(2.0).next_to(question_box, LEFT, buff=0)
+        document_box = DocumentBlock(self.document.width).move_to(self.document).shift(UP * 1.55)
+        joined_doc = document_box.copy().move_to(self.document)
         with self.voiceover(text="To answer it, in a RAG system, the Large Language Model reads the whole document alongside the question.") as tracker:
             self.play(FadeIn(question_box), FadeIn(self.model), run_time=tracker.duration * 0.22)
             self.play(FadeIn(document_box), run_time=tracker.duration * 0.16)
@@ -130,7 +147,8 @@ class RAGIntroduction(VoiceoverScene):
 
     def generate(self, duration, outputs):
         context = list(self.document) + list(self.question)
-        step = duration / len(outputs)
+        # Give each prediction a readable beat even for a short spoken clause.
+        step = max(duration / len(outputs), MIN_GENERATION_STEP)
         for token in outputs:
             arcs = AttentionAnimator.arcs(context, token)
             self.play(Create(arcs), run_time=step * 0.42)
@@ -143,8 +161,7 @@ class RAGIntroduction(VoiceoverScene):
             self.generate(tracker.duration, self.outputs)
 
     def animate_document_growth(self):
-        expanded = TokenRow(["·"] * EXPANDED_COUNT, DOCUMENT, width=0.27, gap=0.025)
-        expanded.next_to(self.question, LEFT, buff=0.14).set_y(BASELINE)
+        expanded = self.expanded_document
         with self.voiceover(text="Make the document bigger, and that cost grows with it.") as tracker:
             self.play(FadeOut(self.outputs), Transform(self.document, expanded),
                       run_time=tracker.duration * 0.35)
