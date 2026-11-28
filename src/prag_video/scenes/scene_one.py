@@ -14,20 +14,22 @@ from prag_video.voiceover import MacOSSpeechService
 
 # Layout and visual tuning for the first preview.
 FRAME_WIDTH = 10.5
-FRAME_CENTER_X = 0.65
 BASELINE = -0.35
 MODEL_X = 2.5
 TOKEN_HEIGHT = 0.48
 TOKEN_FONT_SIZE = LABEL_SIZE * 0.85
 TOKEN_PADDING = 0.075
-TOKEN_GAP = 0.025
-CONTEXT_GAP = 0.0
+TOKEN_GAP = 0.055
+CONTEXT_GAP = 0.14
 FRAME_MARGIN = 0.65
 DOCUMENT_TOKENS = ("Ice", "is", "a", "cold", "…")
 EXPANDED_DOCUMENT_TOKENS = ("Ice", "is", "a", "cold", "solid", "that", "melts", "…")
 QUESTION_TOKENS = ("Is", "ice", "cold", "?")
 OUTPUT_TOKENS = ("Yes,", "it", "is", "…")
 MIN_GENERATION_STEP = 1.0
+ANSWER_CLEAR_TIME = 0.35
+GROWTH_REFLOW_TIME = 0.6
+PRE_GROWTH_PAUSE = 0.2
 QUESTION_COLOR = TEXT_MUTED
 OUTPUT_COLOR = TEAL
 
@@ -112,9 +114,6 @@ class RAGIntroduction(VoiceoverScene):
 
     def setup_scene(self):
         self.camera.background_color = BACKGROUND
-        self.camera.frame_width = FRAME_WIDTH
-        self.camera.frame_height = FRAME_WIDTH * 9 / 16
-        self.camera.frame_center = [FRAME_CENTER_X, 0, 0]
         self.set_speech_service(MacOSSpeechService())
         self.model = LLMBlock()
         self.document = TokenRow(DOCUMENT_TOKENS, DOCUMENT)
@@ -125,11 +124,16 @@ class RAGIntroduction(VoiceoverScene):
         self.outputs.next_to(self.model, RIGHT, buff=0.35).set_y(BASELINE)
         self.expanded_document = TokenRow(EXPANDED_DOCUMENT_TOKENS, DOCUMENT)
         self.expanded_document.next_to(self.question, LEFT, buff=CONTEXT_GAP).set_y(BASELINE)
-        # Fit the widest attention pass while keeping the larger text readable.
+        initial_bounds = VGroup(self.input_tokens, self.model, self.outputs)
+        initial_center = initial_bounds.get_center()[0]
+        # Keep the camera fixed; center each context size by moving the pipeline.
         bounds = VGroup(self.expanded_document, self.input_tokens, self.model, self.outputs)
-        self.camera.frame_width = max(FRAME_WIDTH, bounds.width + 2 * FRAME_MARGIN)
+        expanded_width = bounds.width
+        self.growth_shift = RIGHT * (initial_center - bounds.get_center()[0])
+        self.expanded_document.shift(self.growth_shift)
+        self.camera.frame_width = max(FRAME_WIDTH, expanded_width + 2 * FRAME_MARGIN)
         self.camera.frame_height = self.camera.frame_width * 9 / 16
-        self.camera.frame_center = [bounds.get_center()[0], 0, 0]
+        self.camera.frame_center = [initial_center, 0, 0]
 
     def animate_document_insertion(self):
         question_box = DocumentBlock(self.question.width, "Question", QUESTION_COLOR)
@@ -162,13 +166,20 @@ class RAGIntroduction(VoiceoverScene):
 
     def animate_document_growth(self):
         expanded = self.expanded_document
-        with self.voiceover(text="Make the document bigger, and that cost grows with it.") as tracker:
-            self.play(FadeOut(self.outputs), Transform(self.document, expanded),
-                      run_time=tracker.duration * 0.35)
-            self.remove(self.document)
-            self.document = expanded
-            self.add(self.document)
-            self.generate(tracker.duration * 0.65, self.outputs)
+        self.play(FadeOut(self.outputs), run_time=ANSWER_CLEAR_TIME)
+        self.play(self.document.animate.shift(self.growth_shift),
+                  self.question.animate.shift(self.growth_shift),
+                  self.model.animate.shift(self.growth_shift),
+                  run_time=GROWTH_REFLOW_TIME)
+        self.outputs.shift(self.growth_shift)
+        self.wait(PRE_GROWTH_PAUSE)
+        with self.voiceover(text="As the document grows,") as tracker:
+            self.play(Transform(self.document, expanded), run_time=tracker.duration)
+        self.remove(self.document)
+        self.document = expanded
+        self.add(self.document)
+        with self.voiceover(text="that cost grows with it.") as tracker:
+            self.generate(tracker.duration, self.outputs)
 
     def animate_parametric_transition(self):
         adapter = AdapterPiece().move_to(self.document)
@@ -176,7 +187,7 @@ class RAGIntroduction(VoiceoverScene):
         with self.voiceover(text="But what if the document stopped being re-read,") as tracker:
             self.play(FadeOut(self.outputs), Transform(self.document, adapter),
                       run_time=tracker.duration)
-        plugged = adapter.copy().move_to([MODEL_X - 1.2, BASELINE, 0])
+        plugged = adapter.copy().move_to([self.model.get_center()[0] - 1.2, BASELINE, 0])
         question_target = self.question.copy().next_to(plugged, LEFT, buff=0.4)
         with self.voiceover(text="and became part of the model instead?") as tracker:
             self.play(self.document.animate.move_to(plugged),
