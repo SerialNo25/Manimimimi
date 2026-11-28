@@ -1,7 +1,9 @@
 """From retrieval at inference time to a document-specific adapter."""
 
+from math import atan
+
 from manim import (
-    LEFT, RIGHT, UP, AnimationGroup, Create, CubicBezier, FadeIn, FadeOut, LaggedStart,
+    LEFT, RIGHT, UP, AnimationGroup, ArcBetweenPoints, Create, FadeIn, FadeOut, LaggedStart,
     Polygon, Rectangle, ShowPassingFlash, Succession, Text, Transform,
     VGroup, linear, smooth, squish_rate_func,
 )
@@ -107,11 +109,14 @@ class AttentionAnimator:
     def arcs(context, target):
         arcs = VGroup()
         end = target.get_top() + UP * 0.05
+        longest_span = max(abs(end[0] - token.get_top()[0]) for token in context)
+        # A shared circle angle keeps the arcs nested. The sagitta of the
+        # longest arc caps the entire fan at 1.75 token heights, including its gap.
+        max_rise = 1.75 * TOKEN_HEIGHT - 0.05
+        angle = -4 * atan(2 * max_rise / longest_span)
         for i, token in enumerate(context):
             start = token.get_top() + UP * 0.05
-            # Similar curves nest cleanly: longer connections rise higher.
-            height = 0.25 * abs(end[0] - start[0])
-            arc = CubicBezier(start, start + UP * height, end + UP * height, end)
+            arc = ArcBetweenPoints(start, end, angle=angle)
             # Carry source colors through the links; gold marks the key fact.
             color = GOLD if token[1].text == "cold" else token[0].get_stroke_color()
             arc.set_stroke(color, width=1 + (i % 3) * 0.3,
