@@ -46,7 +46,15 @@ class TokenRow(VGroup):
     def __init__(self, labels, color):
         tokens = []
         for label in labels:
-            text = Text(label, font=FONT, font_size=TOKEN_FONT_SIZE, color=TEXT)
+            # A temporary capital provides the same font baseline for every
+            # word, including lowercase letters, punctuation, and descenders.
+            text = Text("H" + label, font=FONT, font_size=TOKEN_FONT_SIZE,
+                        color=TEXT, disable_ligatures=True)
+            reference = text[0]
+            reference_y = reference.get_center()[1]
+            text.remove(reference)
+            text.shift(UP * -reference_y).set_x(0)
+            text.text = label
             box = Rectangle(width=text.width + 2 * TOKEN_PADDING,
                             height=TOKEN_HEIGHT, color=color,
                             fill_color=SURFACE, fill_opacity=1, stroke_width=1.5)
