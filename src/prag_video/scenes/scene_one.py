@@ -1,13 +1,14 @@
 """From retrieval at inference time to a document-specific adapter."""
 
 from manim import (
-    LEFT, RIGHT, UP, Create, CubicBezier, FadeIn, FadeOut, Polygon,
-    Rectangle, Text, Transform, VGroup,
+    LEFT, RIGHT, UP, AnimationGroup, Create, CubicBezier, FadeIn, FadeOut, LaggedStart,
+    Polygon, Rectangle, ShowPassingFlash, Succession, Text, Transform,
+    VGroup, linear, smooth, squish_rate_func,
 )
 from manim_voiceover import VoiceoverScene
 
 from prag_video.theme import (
-    BACKGROUND, CYAN, DOCUMENT, FONT, LABEL_SIZE, SURFACE, TEAL, TEXT,
+    BACKGROUND, DOCUMENT, FONT, GOLD, LABEL_SIZE, SURFACE, TEAL, TEXT,
     TEXT_MUTED, VIOLET,
 )
 from prag_video.voiceover import MacOSSpeechService
@@ -108,10 +109,13 @@ class AttentionAnimator:
         end = target.get_top() + UP * 0.05
         for i, token in enumerate(context):
             start = token.get_top() + UP * 0.05
-            height = 0.65 + 0.12 * (i % 5) + 0.12 * abs(end[0] - start[0])
+            # Similar curves nest cleanly: longer connections rise higher.
+            height = 0.35 * abs(end[0] - start[0])
             arc = CubicBezier(start, start + UP * height, end + UP * height, end)
-            arc.set_stroke(CYAN, width=1 + (i % 3) * 0.65,
-                           opacity=0.32 + (i % 4) * 0.16)
+            # Carry source colors through the links; gold marks the key fact.
+            color = GOLD if token[1].text == "cold" else token[0].get_stroke_color()
+            arc.set_stroke(color, width=1 + (i % 3) * 0.3,
+                           opacity=0.25 + (i % 4) * 0.08)
             arcs.add(arc)
         return arcs
 
@@ -167,9 +171,19 @@ class RAGIntroduction(VoiceoverScene):
         step = max(duration / len(outputs), MIN_GENERATION_STEP)
         for token in outputs:
             arcs = AttentionAnimator.arcs(context, token)
-            self.play(Create(arcs), run_time=step * 0.42)
-            self.play(arcs.animate.set_stroke(opacity=0.95), FadeIn(token), run_time=step * 0.25)
-            self.play(FadeOut(arcs), run_time=step * 0.33)
+            flows = [
+                AnimationGroup(
+                    Succession(Create(arc, run_time=0.65), FadeOut(arc, run_time=0.35)),
+                    ShowPassingFlash(arc.copy().set_stroke(width=1.8, opacity=0.65),
+                                     time_width=0.28, rate_func=linear, run_time=1),
+                )
+                for arc in arcs
+            ]
+            self.play(
+                LaggedStart(*flows, lag_ratio=0.035),
+                FadeIn(token, rate_func=squish_rate_func(smooth, 0.55, 0.9)),
+                run_time=step,
+            )
             context.append(token)
 
     def animate_token_generation(self):
