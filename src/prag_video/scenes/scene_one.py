@@ -1,19 +1,173 @@
-"""First minimal placeholder scene."""
+"""From retrieval at inference time to a document-specific adapter."""
 
-from manim import FadeIn, Text
+from manim import (
+    LEFT, RIGHT, UP, Create, CubicBezier, FadeIn, FadeOut, Polygon,
+    Rectangle, Text, Transform, VGroup,
+)
 from manim_voiceover import VoiceoverScene
 
-from prag_video.theme import BACKGROUND, FONT, TEXT, TITLE_SIZE
+from prag_video.theme import (
+    BACKGROUND, CYAN, DOCUMENT, FONT, LABEL_SIZE, SURFACE, TEAL, TEXT,
+    TEXT_MUTED, VIOLET,
+)
 from prag_video.voiceover import MacOSSpeechService
 
+# Layout and visual tuning for the first preview.
+BASELINE = -0.35
+MODEL_X = 2.5
+TOKEN_WIDTH = 0.47
+TOKEN_HEIGHT = 0.48
+TOKEN_GAP = 0.06
+DOCUMENT_COUNT = 5
+EXPANDED_COUNT = 12
+QUESTION_COUNT = 2
+OUTPUT_COUNT = 3
+QUESTION_COLOR = TEXT_MUTED
+OUTPUT_COLOR = TEAL
 
-class SceneOne(VoiceoverScene):
-    """A small starting point for the first part of the video."""
 
-    def construct(self) -> None:
+class TokenRow(VGroup):
+    """A row of independently addressable, boxed representative tokens."""
+
+    def __init__(self, labels, color, width=TOKEN_WIDTH, gap=TOKEN_GAP):
+        tokens = []
+        for label in labels:
+            box = Rectangle(width=width, height=TOKEN_HEIGHT, color=color,
+                            fill_color=SURFACE, fill_opacity=1, stroke_width=1.5)
+            text = Text(label, font=FONT, font_size=LABEL_SIZE * 0.65, color=TEXT)
+            if text.width > width * 0.8:
+                text.scale_to_fit_width(width * 0.8)
+            tokens.append(VGroup(box, text))
+        super().__init__(*tokens)
+        self.arrange(RIGHT, buff=gap)
+
+
+class DocumentBlock(VGroup):
+    def __init__(self, width=2.0, label="Document", color=DOCUMENT):
+        box = Rectangle(width=width, height=0.8, color=color,
+                        fill_color=SURFACE, fill_opacity=1, stroke_width=2)
+        text = Text(label, font=FONT, font_size=LABEL_SIZE, color=TEXT)
+        super().__init__(box, text)
+
+
+class LLMBlock(VGroup):
+    """The left edge includes a shallow socket for the adapter connector."""
+
+    def __init__(self):
+        x, y = MODEL_X, BASELINE
+        outline = Polygon(
+            [x - 0.75, y - 0.9, 0], [x + 0.75, y - 0.9, 0],
+            [x + 0.75, y + 0.9, 0], [x - 0.75, y + 0.9, 0],
+            [x - 0.75, y + 0.22, 0], [x - 0.55, y + 0.22, 0],
+            [x - 0.55, y - 0.22, 0], [x - 0.75, y - 0.22, 0],
+            color=VIOLET, fill_color=SURFACE, fill_opacity=1, stroke_width=2,
+        )
+        label = Text("LLM", font=FONT, font_size=32, color=TEXT).move_to([x, y, 0])
+        super().__init__(outline, label)
+
+
+class AdapterPiece(Polygon):
+    """A rectangular adapter with one connector on its right edge."""
+
+    def __init__(self):
+        super().__init__(
+            [-0.65, -0.55, 0], [0.45, -0.55, 0], [0.45, -0.22, 0],
+            [0.65, -0.22, 0], [0.65, 0.22, 0], [0.45, 0.22, 0],
+            [0.45, 0.55, 0], [-0.65, 0.55, 0],
+            color=DOCUMENT, fill_color=SURFACE, fill_opacity=1, stroke_width=2,
+        )
+
+
+class AttentionAnimator:
+    """Illustrative weighted links from available tokens to a prediction."""
+
+    @staticmethod
+    def arcs(context, target):
+        arcs = VGroup()
+        end = target.get_top() + UP * 0.05
+        for i, token in enumerate(context):
+            start = token.get_top() + UP * 0.05
+            height = 0.65 + 0.12 * (i % 5) + 0.12 * abs(end[0] - start[0])
+            arc = CubicBezier(start, start + UP * height, end + UP * height, end)
+            arc.set_stroke(CYAN, width=1 + (i % 3) * 0.65,
+                           opacity=0.32 + (i % 4) * 0.16)
+            arcs.add(arc)
+        return arcs
+
+
+class RAGIntroduction(VoiceoverScene):
+    def construct(self):
+        self.setup_scene()
+        self.animate_document_insertion()
+        self.animate_token_generation()
+        self.animate_document_growth()
+        self.animate_parametric_transition()
+
+    def setup_scene(self):
         self.camera.background_color = BACKGROUND
         self.set_speech_service(MacOSSpeechService())
+        self.model = LLMBlock()
+        self.document = TokenRow(["doc"] * DOCUMENT_COUNT, DOCUMENT)
+        self.question = TokenRow(["?"] * QUESTION_COUNT, QUESTION_COLOR)
+        self.input_tokens = VGroup(self.document, self.question).arrange(RIGHT, buff=0.14)
+        self.input_tokens.next_to(self.model, LEFT, buff=0.3).set_y(BASELINE)
+        self.outputs = TokenRow(["a", "b", "c"][:OUTPUT_COUNT], OUTPUT_COLOR)
+        self.outputs.next_to(self.model, RIGHT, buff=0.35).set_y(BASELINE)
 
-        title = Text("Scene One", font=FONT, font_size=TITLE_SIZE, color=TEXT)
-        with self.voiceover(text="This is the first placeholder scene.") as tracker:
-            self.play(FadeIn(title), run_time=tracker.duration)
+    def animate_document_insertion(self):
+        question_box = DocumentBlock(1.6, "Question", QUESTION_COLOR)
+        question_box.move_to(self.question)
+        document_box = DocumentBlock(2.0).move_to([-4.6, 1.2, 0])
+        joined_doc = DocumentBlock(2.0).next_to(question_box, LEFT, buff=0)
+        with self.voiceover(text="To answer it, in a RAG system, the Large Language Model reads the whole document alongside the question.") as tracker:
+            self.play(FadeIn(question_box), FadeIn(self.model), run_time=tracker.duration * 0.22)
+            self.play(FadeIn(document_box), run_time=tracker.duration * 0.16)
+            self.play(document_box.animate.move_to(joined_doc), run_time=tracker.duration * 0.25)
+            self.play(Transform(document_box, self.document),
+                      Transform(question_box, self.question), run_time=tracker.duration * 0.37)
+        self.remove(document_box, question_box)
+        self.add(self.document, self.question)
+
+    def generate(self, duration, outputs):
+        context = list(self.document) + list(self.question)
+        step = duration / len(outputs)
+        for token in outputs:
+            arcs = AttentionAnimator.arcs(context, token)
+            self.play(Create(arcs), run_time=step * 0.42)
+            self.play(arcs.animate.set_stroke(opacity=0.95), FadeIn(token), run_time=step * 0.25)
+            self.play(FadeOut(arcs), run_time=step * 0.33)
+            context.append(token)
+
+    def animate_token_generation(self):
+        with self.voiceover(text="Each token it generates attends to the whole document.") as tracker:
+            self.generate(tracker.duration, self.outputs)
+
+    def animate_document_growth(self):
+        expanded = TokenRow(["·"] * EXPANDED_COUNT, DOCUMENT, width=0.27, gap=0.025)
+        expanded.next_to(self.question, LEFT, buff=0.14).set_y(BASELINE)
+        with self.voiceover(text="Make the document bigger, and that cost grows with it.") as tracker:
+            self.play(FadeOut(self.outputs), Transform(self.document, expanded),
+                      run_time=tracker.duration * 0.35)
+            self.remove(self.document)
+            self.document = expanded
+            self.add(self.document)
+            self.generate(tracker.duration * 0.65, self.outputs)
+
+    def animate_parametric_transition(self):
+        adapter = AdapterPiece().move_to(self.document)
+        # Clause-level segments align the beats with offline speech.
+        with self.voiceover(text="But what if the document stopped being re-read,") as tracker:
+            self.play(FadeOut(self.outputs), Transform(self.document, adapter),
+                      run_time=tracker.duration)
+        plugged = adapter.copy().move_to([MODEL_X - 1.2, BASELINE, 0])
+        question_target = self.question.copy().next_to(plugged, LEFT, buff=0.4)
+        with self.voiceover(text="and became part of the model instead?") as tracker:
+            self.play(self.document.animate.move_to(plugged),
+                      self.question.animate.move_to(question_target),
+                      run_time=tracker.duration * 0.8)
+            self.play(FadeIn(self.outputs), run_time=tracker.duration * 0.2)
+
+
+# Preserve the project's existing render and concatenation entry point.
+class SceneOne(RAGIntroduction):
+    pass
