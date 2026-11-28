@@ -278,20 +278,13 @@ class RAGIntroduction(VoiceoverScene):
         self.answer_caption.shift(self.growth_shift)
         self.wait(PRE_GROWTH_PAUSE)
         with self.voiceover(text="As the document grows,") as tracker:
-            # Preserve the existing words instead of morphing five text boxes
-            # into eight, which produces unreadable overlapping glyphs.
             self.play(
-                *(Transform(source, target, rate_func=squish_rate_func(smooth, 0, 0.6))
-                  for source, target in zip(self.document[:4], expanded[:4])),
-                Transform(self.document[-1], expanded[-1],
-                          rate_func=squish_rate_func(smooth, 0, 0.6)),
-                FadeIn(VGroup(*expanded[4:-1]), shift=RIGHT * 0.12,
-                       rate_func=squish_rate_func(smooth, 0.6, 1)),
+                Transform(self.document, expanded, rate_func=smooth),
                 Transform(self.document_caption,
-                          self.context_caption(expanded, "Document", DOCUMENT)),
+                          self.context_caption(expanded, "Document", DOCUMENT),
+                          rate_func=smooth),
                 run_time=tracker.duration,
             )
-        self.remove(*expanded[4:-1])
         self.remove(self.document)
         self.document = expanded
         self.add(self.document)
@@ -304,12 +297,11 @@ class RAGIntroduction(VoiceoverScene):
         with self.voiceover(text="But what if the document stopped being re-read,") as tracker:
             self.play(FadeOut(self.outputs), FadeOut(self.answer_caption),
                       FadeOut(self.rag_title), FadeOut(self.document_caption),
-                      self.document.animate.stretch_to_fit_width(adapter.width)
-                          .move_to(adapter).set_opacity(0),
-                      FadeIn(adapter, rate_func=squish_rate_func(smooth, 0.45, 0.85)),
+                      Transform(self.document, adapter, rate_func=smooth),
                       run_time=tracker.duration)
         self.remove(self.document)
         self.document = adapter
+        self.add(self.document)
         plugged = adapter.copy().move_to([self.model.get_center()[0] - 1.2, BASELINE, 0])
         question_target = self.question.copy().next_to(plugged, LEFT, buff=0.4)
         # Rebalance the compact pipeline once the long document is gone.
