@@ -20,6 +20,7 @@ from prag_video.theme import (
     SUBTITLE_SIZE, SURFACE, TEXT, TRAINING_EXAMPLES,
 )
 from prag_video.voiceover import safe_run_time, speech_service
+from prag_video.components.titles import concept_caption, concept_title
 
 
 NARRATION = (
@@ -162,6 +163,10 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         self.camera.frame_width = FRAME_WIDTH
         self.camera.frame_height = FRAME_WIDTH * 9 / 16
         self.camera.frame_center = [0, 0, 0]
+        self.prag_title = concept_title("PRAG", self.camera, ENCODING)
+        self.prag_expansion = concept_caption(
+            "Parametric Retrieval Augmented Generation", self.camera
+        )
 
     def beat(self, tracker, start, end, name):
         """Run time for the fraction [start, end] of a narration beat."""
@@ -198,6 +203,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
                         for block in files),
                       run_time=self.beat(tracker, 0, learn, "Idle pulse"))
             self.play(FadeIn(self.idle_model),
+                      FadeIn(self.prag_title), FadeIn(self.prag_expansion),
                       files.animate(rate_func=smooth).shift(RIGHT * DRIFT),
                       run_time=self.beat(tracker, learn, 1, "Files drift to model"))
 
@@ -225,6 +231,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
                       run_time=self.beat(animation_tracker, 0, 0.45, "Stage labels"))
             self.wait(tracker.duration * STAGE_LABEL_HOLD_FRACTION)
             self.play(Transform(labels, strip), Transform(focus, settled),
+                      FadeOut(self.prag_title),
                       run_time=self.beat(animation_tracker, 0.45, 0.7, "Stage strip"))
             self.wait(self.beat(animation_tracker, 0.7, 1, "Stage strip hold"))
         with self.paused_beat(2) as tracker:
@@ -355,6 +362,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         shift = plugged - self.adapter_piece.get_center()
         with self.paused_beat(6) as tracker:
             self.play(FadeIn(model), FadeOut(self.stages), FadeOut(self.window),
+                      FadeOut(self.prag_expansion),
                       FadeOut(self.training),
                       run_time=self.beat(tracker, 0, knowledge * 0.3, "Model enters"))
             self.play(Create(path), FadeIn(path_label),

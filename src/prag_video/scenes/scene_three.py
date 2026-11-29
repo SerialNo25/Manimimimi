@@ -25,6 +25,7 @@ from prag_video.theme import (
     TITLE_SIZE,
 )
 from prag_video.voiceover import safe_run_time, speech_service
+from prag_video.components.titles import concept_caption
 
 
 NARRATION = (
@@ -53,13 +54,11 @@ PRAG_BAR_HEIGHT = 0.75 * WIPRAG_BAR_HEIGHT
 HALF_X = FRAME_WIDTH / 4
 TAG_Y = 2.7
 # Beat 0: the question, then the wordmark and its expansion, above the dimmed composition.
-EXPANSION = "Weighted Importance Parametric Retrieval-Augmented Generation"
+EXPANSION = "Weighted Importance Parametric Retrieval Augmented Generation"
 QUESTION_LINE = "Can we learn only what matters?"
 # Share of beat 0's animation time used to write the question; the WIPRAG
 # wordmark and expansion use the remainder (excluding the opening hold).
 QUESTION_WRITE_FRACTION = 0.3
-EXPANSION_FONT_SIZE = LABEL_SIZE * 0.65
-EXPANSION_MARGIN = 0.2
 HEADLINE_Y = 2.55
 DIM_OPACITY = 0.3
 RECEDE_SCALE = 0.8
@@ -181,13 +180,7 @@ class SceneThree(NarratedScene, VoiceoverScene):
         headline.move_to([0, HEADLINE_Y, 0])
         wordmark = Text("WIPRAG", font=FONT, font_size=TITLE_SIZE, color=GOLD)
         wordmark.move_to(headline)
-        expansion = Text(EXPANSION,
-                         font=FONT, font_size=EXPANSION_FONT_SIZE,
-                         color=TEXT_MUTED).set_opacity(0.75)
-        expansion.move_to([
-            -self.camera.frame_width / 2 + EXPANSION_MARGIN + expansion.width / 2,
-            -self.camera.frame_height / 2 + EXPANSION_MARGIN + expansion.height / 2, 0,
-        ])
+        expansion = concept_caption(EXPANSION, self.camera)
         text = NARRATION[0]
         ask = cue(text, "learn only what matters")
         if not 0 < QUESTION_WRITE_FRACTION < 1:

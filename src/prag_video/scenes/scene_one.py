@@ -16,6 +16,7 @@ from prag_video.theme import (
 )
 from prag_video.voiceover import scene_one_speech_service, safe_run_time
 from prag_video.prerecorded import PrerecordedSpeechService
+from prag_video.components.titles import concept_caption, concept_title
 
 
 NARRATION = (
@@ -102,8 +103,8 @@ class RAGIntroduction(NarratedScene, VoiceoverScene):
         self.camera.frame_width = max(FRAME_WIDTH, expanded_width + 2 * FRAME_MARGIN)
         self.camera.frame_height = self.camera.frame_width * 9 / 16
         self.camera.frame_center = [initial_center, 0, 0]
-        self.rag_title = Text("RAG", font=FONT, font_size=SUBTITLE_SIZE, color=TEXT)
-        self.rag_title.move_to([initial_center, self.camera.frame_height / 2 - 0.85, 0])
+        self.rag_title = concept_title("RAG", self.camera, TEXT)
+        self.rag_expansion = concept_caption("Retrieval Augmented Generation", self.camera)
         self.document_caption = self.context_caption(self.document, "Document", DOCUMENT)
         self.question_caption = self.context_caption(self.question, "Question", QUESTION_COLOR)
         self.answer_caption = self.context_caption(self.outputs, "Answer", OUTPUT_COLOR)
@@ -128,7 +129,8 @@ class RAGIntroduction(NarratedScene, VoiceoverScene):
                       FadeIn(self.model), run_time=tracker.duration)
         # A speech boundary puts the title on "RAG" with the offline service.
         with self.narration(text="RAG system, the Large Language Model reads the whole document alongside the question.") as tracker:
-            self.play(FadeIn(self.rag_title), run_time=tracker.duration * 0.12)
+            self.play(FadeIn(self.rag_title), FadeIn(self.rag_expansion),
+                      run_time=tracker.duration * 0.12)
             self.play(FadeIn(document_box), run_time=tracker.duration * 0.2)
             self.play(document_box.animate.move_to(joined_doc), run_time=tracker.duration * 0.3)
             temp_time = 0.38
@@ -217,7 +219,8 @@ class RAGIntroduction(NarratedScene, VoiceoverScene):
         with self.narration(text="But what if the document stopped being re-read,") as tracker:
             self.wait(tracker.duration * ADAPTER_MORPH_PRE_PAUSE_FRACTION)
             self.play(FadeOut(self.outputs), FadeOut(self.answer_caption),
-                      FadeOut(self.rag_title), FadeOut(self.document_caption),
+                      FadeOut(self.rag_title), FadeOut(self.rag_expansion),
+                      FadeOut(self.document_caption),
                       Transform(self.document, adapter, rate_func=smooth),
                       run_time=tracker.duration * (1 - ADAPTER_MORPH_PRE_PAUSE_FRACTION
                                                    - ADAPTER_MORPH_POST_PAUSE_FRACTION))
