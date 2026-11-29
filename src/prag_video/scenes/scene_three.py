@@ -1,5 +1,8 @@
 """WIPRAG: weighting the tokens that matter, and what it buys."""
 
+from contextlib import contextmanager
+from types import SimpleNamespace
+
 from manim import (
     BOLD, DOWN, UP, FadeIn, FadeOut, GrowFromEdge, LaggedStart, Line, Polygon, Rectangle,
     RoundedRectangle, Text, Transform, VGroup, Write,
@@ -30,6 +33,9 @@ NARRATION = (
     "The adapter now trains harder on relevant tokens.",
     "We found that the model using WIPRAG gets better at answering questions, yielding five percent performance improvement gains over normal PRAG.",
 )
+# Per-beat fractions; animations share the time remaining between the pauses.
+BEAT_PRE_PAUSE_FRACTIONS = (0.05, 0.05, 0.05, 0.05)
+BEAT_POST_PAUSE_FRACTIONS = (0.10, 0.10, 0.10, 0.10)
 RECORDED_SCRIPT = " ".join(
     f"<bookmark mark='beat_{index}'/>{line}" for index, line in enumerate(NARRATION)
 ) + f"<bookmark mark='beat_{len(NARRATION)}'/>"
@@ -146,6 +152,20 @@ class SceneThree(NarratedScene, VoiceoverScene):
         """Run time for the fraction [start, end] of a narration beat."""
         return safe_run_time(tracker.duration * (end - start), name)
 
+    @contextmanager
+    def paused_beat(self, index):
+        """Reserve each narration beat's pre- and post-pause for its holds."""
+        pre = BEAT_PRE_PAUSE_FRACTIONS[index]
+        post = BEAT_POST_PAUSE_FRACTIONS[index]
+        if pre < 0 or post < 0 or pre + post >= 1:
+            raise ValueError(f"Invalid pause fractions for Scene Three beat {index}")
+        with self.narration(NARRATION[index]) as tracker:
+            if pre:
+                self.wait(tracker.duration * pre)
+            yield SimpleNamespace(duration=tracker.duration * (1 - pre - post))
+            if post:
+                self.wait(tracker.duration * post)
+
     def animate_question(self):
         # Opens exactly on Scene Two's closing frame.
         closing, _, _, _ = closing_composition()
@@ -158,7 +178,7 @@ class SceneThree(NarratedScene, VoiceoverScene):
         expansion.next_to(wordmark, DOWN, buff=0.15)
         text = NARRATION[0]
         ask, introduce = cue(text, "learn only what matters"), cue(text, "Introducing WIPRAG")
-        with self.narration(text) as tracker:
+        with self.paused_beat(0) as tracker:
             self.wait(self.beat(tracker, 0, ask, "Hold on Scene Two"))
             self.play(closing.animate.set_opacity(DIM_OPACITY).scale(RECEDE_SCALE)
                       .shift(DOWN * RECEDE_SHIFT),
@@ -190,7 +210,7 @@ class SceneThree(NarratedScene, VoiceoverScene):
         filler = VGroup(*(g for text in texts for g in text if id(g) not in fact_glyphs))
         tag = self.wordmark.copy().scale(SUBTITLE_SIZE / TITLE_SIZE).move_to([0, TAG_Y, 0])
         steps = (0.4, 0.7, 1.0)
-        with self.narration(NARRATION[1]) as tracker:
+        with self.paused_beat(1) as tracker:
             # Zoom in on the training corpus built in Scene Two.
             self.play(FadeOut(self.closing), FadeOut(self.expansion), Transform(self.wordmark, tag),
                       FadeIn(lines, scale=0.6),
@@ -212,7 +232,7 @@ class SceneThree(NarratedScene, VoiceoverScene):
         adapter[0].set_stroke(GOLD)
         cells.set_stroke(GOLD)
         targets = shaded(cells, WEIGHTED_SHADES, GOLD)
-        with self.narration(NARRATION[2]) as tracker:
+        with self.paused_beat(2) as tracker:
             self.play(self.corpus.animate.scale(CORPUS_SCALE).move_to([HALF_X, MODEL_Y, 0]),
                       FadeIn(adapter), FadeIn(cells),
                       run_time=self.beat(tracker, 0, 0.22, "Corpus and adapter"))
@@ -248,7 +268,7 @@ class SceneThree(NarratedScene, VoiceoverScene):
         figure.next_to(right_bar, UP, buff=0.15)
         text = NARRATION[3]
         result = cue(text, "five percent")
-        with self.narration(text) as tracker:
+        with self.paused_beat(3) as tracker:
             self.play(FadeOut(self.corpus), FadeOut(self.wordmark), FadeIn(right_model),
                       run_time=self.beat(tracker, 0, 0.08, "Clear corpus"))
             # Same docking as before: the socket opens as the weighted adapter arrives.

@@ -1,5 +1,8 @@
 """How PRAG turns idle project documents into a plug-in adapter."""
 
+from contextlib import contextmanager
+from types import SimpleNamespace
+
 from manim import (
     DOWN, LEFT, RIGHT, AnimationGroup, FadeIn, FadeOut, GrowArrow, LaggedStart, Create,
     ReplacementTransform, RoundedRectangle, Transform, VGroup, Write, linear, smooth,
@@ -22,11 +25,17 @@ from prag_video.voiceover import safe_run_time, speech_service
 NARRATION = (
     "Project files sit there for weeks. While the folder is not used, the model learns the documents.",
     "PRAG learns documents in three steps.",
-    "First we augment the original document by rewriting the text and generating question and answer pairs derived from it.",
+    "First",
+    "we augment the original document by rewriting the text and generating question and answer pairs derived from it.",
     "From those we assemble a small training set,",
     "and train a low-rank adapter on it.",
     "Attach it to the model, and the knowledge becomes available to answer questions directly.",
 )
+# Per-beat fractions; animations use the time between the pauses.
+BEAT_PRE_PAUSE_FRACTIONS = (0.05, 0.35, 0.0, 0.05, 0.05, 0.05, 0.05)
+BEAT_POST_PAUSE_FRACTIONS = (0.10, 0.01, 0.0, 0.10, 0.10, 0.10, 0.10)
+# Fraction of the active animation time to hold the three step labels.
+STAGE_LABEL_HOLD_FRACTION = 0.30
 RECORDED_SCRIPT = " ".join(
     f"<bookmark mark='beat_{index}'/>{line}" for index, line in enumerate(NARRATION)
 ) + f"<bookmark mark='beat_{len(NARRATION)}'/>"
@@ -157,6 +166,20 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         """Run time for the fraction [start, end] of a narration beat."""
         return safe_run_time(tracker.duration * (end - start), name)
 
+    @contextmanager
+    def paused_beat(self, index):
+        """Reserve the beginning and end of a narration beat for holds."""
+        pre = BEAT_PRE_PAUSE_FRACTIONS[index]
+        post = BEAT_POST_PAUSE_FRACTIONS[index]
+        if pre < 0 or post < 0 or pre + post >= 1:
+            raise ValueError(f"Invalid pause fractions for Scene Two beat {index}")
+        with self.narration(NARRATION[index]) as tracker:
+            if pre:
+                self.wait(tracker.duration * pre)
+            yield SimpleNamespace(duration=tracker.duration * (1 - pre - post))
+            if post:
+                self.wait(tracker.duration * post)
+
     def animate_idle_files(self):
         files = VGroup(*(DocumentBlock(FILE_WIDTH, name) for name in PROJECT_FILES))
         files.arrange_in_grid(2, 2, buff=(0.35, 0.3)).move_to([FILE_GRID_X, BASELINE, 0])
@@ -168,7 +191,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         text = NARRATION[0]
         learn = cue(text, "the model learns the documents")
         self.add(files)
-        with self.narration(text) as tracker:
+        with self.paused_beat(0) as tracker:
             # Idle: the only motion is one slow pulse of the resting files.
             self.play(*(block[0].animate(rate_func=there_and_back).set_stroke(opacity=1)
                         for block in files),
@@ -190,15 +213,20 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         renamed[0].set_stroke(opacity=DIM_STROKE)
         renamed[1].set_opacity(DIM_TEXT)
         settled = DocumentBlock(FILE_WIDTH, "Document").move_to([0, BASELINE, 0])
-        with self.narration(NARRATION[1]) as tracker:
+        with self.paused_beat(1) as tracker:
+            animation_tracker = SimpleNamespace(
+                duration=tracker.duration * (1 - STAGE_LABEL_HOLD_FRACTION)
+            )
             self.play(LaggedStart(*(FadeIn(s) for s in labels), lag_ratio=0.5),
                       *(FadeOut(b) for b in others), FadeOut(self.idle_model),
                       Transform(focus, renamed),
-                      run_time=self.beat(tracker, 0, 0.45, "Stage labels"))
-            self.play(Transform(labels, strip),
-                      run_time=self.beat(tracker, 0.45, 0.7, "Stage strip"))
-            self.play(FadeIn(self.window, scale=1.5), Transform(focus, settled),
-                      run_time=self.beat(tracker, 0.7, 1, "Window and document"))
+                      run_time=self.beat(animation_tracker, 0, 0.45, "Stage labels"))
+            self.wait(tracker.duration * STAGE_LABEL_HOLD_FRACTION)
+            self.play(Transform(labels, strip), Transform(focus, settled),
+                      run_time=self.beat(animation_tracker, 0.45, 0.7, "Stage strip"))
+            self.wait(self.beat(animation_tracker, 0.7, 1, "Stage strip hold"))
+        with self.paused_beat(2) as tracker:
+            self.play(FadeIn(self.window, scale=1.5), run_time=tracker.duration)
         self.stages = labels
         self.document = focus
 
@@ -221,7 +249,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
                             for t, y in zip(REWRITES, row_ys)))
         qa_pairs = VGroup(*(item(t, width).move_to([column_xs[1], y, 0])
                             for t, y in zip(QA_PAIRS, row_ys)))
-        with self.narration(NARRATION[2]) as tracker:
+        with self.paused_beat(3) as tracker:
             # The document opens into a titled box and shows its passage.
             self.play(Transform(self.document[0], doc_box[0]),
                       Transform(self.document[1], doc_box[1]),
@@ -256,7 +284,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         outline.move_to([HALF_X, (targets[0][1] + targets[-1][1]) / 2, 0])
         # The document is gone before the sliding box reaches it (about 40% in).
         leaving = squish_rate_func(smooth, 0, 0.35)
-        with self.narration(NARRATION[3]) as tracker:
+        with self.paused_beat(4) as tracker:
             # The augmented box takes the left half; the document fades as it approaches.
             self.play(Transform(self.window, stage_window(self.stages[1])),
                       VGroup(self.augmented, self.rewrites, self.qa_pairs)
@@ -285,7 +313,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         # The example's blocks flow into the grid, landing on its cell outlines so
         # they stay visible until they arrive; the grid then shades from them.
         sinks = [cells.copy().set_fill(opacity=0) for _ in blocks]
-        with self.narration(NARRATION[4]) as tracker:
+        with self.paused_beat(5) as tracker:
             self.play(Transform(self.window, stage_window(self.stages[2])),
                       FadeOut(self.augmented), FadeOut(self.remaining),
                       run_time=self.beat(tracker, 0, 0.15, "Window to encode"))
@@ -312,10 +340,10 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         arrow, answer, answer_caption = layout.arrow, layout.answer, layout.answer_caption
         context, context_label = layout.context, layout.context_label
 
-        text = NARRATION[5]
+        text = NARRATION[6]
         knowledge = cue(text, "and the knowledge")
         shift = plugged - self.adapter_piece.get_center()
-        with self.narration(text) as tracker:
+        with self.paused_beat(6) as tracker:
             self.play(FadeIn(model), FadeOut(self.stages), FadeOut(self.window),
                       FadeOut(self.training),
                       run_time=self.beat(tracker, 0, knowledge * 0.3, "Model enters"))

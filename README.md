@@ -79,6 +79,7 @@ Each scene chooses its recording using its own path in
 
 - `SCENE_ONE_RECORDING`: `media/voiceovers/human-narrations/VO.wav`
 - `SCENE_TWO_RECORDING`: `media/voiceovers/human-narrations/VO2.wav`
+- `SCENE_THREE_RECORDING`: `media/voiceovers/human-narrations/VO3.wav`
 
 Place the corresponding narration at each path, or edit the paths in the theme.
 Paths are relative to the project root (absolute paths also work). The selected
@@ -94,6 +95,7 @@ backend used by Manim Voiceover):
 uv sync --locked --extra transcribe
 PRAG_NARRATION_SOURCE=prerecorded uv run --extra transcribe prag-video render SceneOne --quality l
 PRAG_NARRATION_SOURCE=prerecorded uv run --extra transcribe prag-video render SceneTwo --quality l
+PRAG_NARRATION_SOURCE=prerecorded uv run --extra transcribe prag-video render SceneThree --quality l
 ```
 
 Alternatively set `NARRATION_SOURCE = "prerecorded"` in `theme.py`. Set it to
