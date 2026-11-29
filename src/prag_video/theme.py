@@ -46,3 +46,5 @@ SCENE_ONE_RECORDING = "media/voiceovers/human-narrations/VO.wav"
 SCENE_ONE_BOOKMARK_OVERRIDES = {}
 SCENE_TWO_RECORDING = "media/voiceovers/human-narrations/VO.wav"
 SCENE_TWO_BOOKMARK_OVERRIDES = {}
+SCENE_THREE_RECORDING = "media/voiceovers/human-narrations/VO.wav"
+SCENE_THREE_BOOKMARK_OVERRIDES = {}

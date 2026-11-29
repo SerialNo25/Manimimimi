@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCENES = {
     "SceneOne": ROOT / "src/prag_video/scenes/scene_one.py",
     "SceneTwo": ROOT / "src/prag_video/scenes/scene_two.py",
+    "SceneThree": ROOT / "src/prag_video/scenes/scene_three.py",
 }
 
 
