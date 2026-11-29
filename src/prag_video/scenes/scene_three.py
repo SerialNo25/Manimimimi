@@ -20,8 +20,8 @@ from prag_video.scenes.scene_two import (
     PAIR_PAD, ROW_GAP, TRAINING_EXAMPLE, column_width, item,
 )
 from prag_video.theme import (
-    BACKGROUND, ENCODING, FONT, FRAME_WIDTH, GOLD, LABEL_SIZE, SUBTITLE_SIZE, TEXT,
-    TEXT_MUTED, TRAINING_EXAMPLES,
+    BACKGROUND, ENCODING, FONT, FRAME_WIDTH, LABEL_SIZE, SUBTITLE_SIZE, TEXT,
+    TEXT_MUTED, TRAINING_EXAMPLES, WEIGHTED_IMPORTANCE,
     TITLE_SIZE,
 )
 from prag_video.voiceover import safe_run_time, speech_service
@@ -68,11 +68,11 @@ FACT_WORDS = ("cold", "solid")
 CORPUS_ZOOM = 2.0
 FILLER_OPACITY = 0.75
 TOKEN_PULSE = 1.15
-# Beat 2: weighted training settles every cell at a visibly stronger value.
+# Beat 2: green weighted training settles every cell at a visibly stronger value.
 WEIGHTED_SHADES = tuple(min(1.0, shade + 0.3) for shade in UNWEIGHTED_SHADES)
 CORPUS_SCALE = 0.7
 TRAINED_FILLER_OPACITY = 0.35
-# Beat 3: two docked models, PRAG (violet) left and WIPRAG (gold) right, a crown
+# Beat 3: two docked models, PRAG (violet) left and WIPRAG (green) right, a crown
 # over the winner, and a schematic bar under each (heights defined at the top).
 PAIR_Y = 2.0
 BAR_BASE_Y = -2.5
@@ -121,10 +121,11 @@ def bar(x, height, color, fill_opacity):
 
 
 def crown():
-    """A small gold crown marking the winner."""
+    """A small WIPRAG-colored crown marking the winner."""
     return Polygon([-0.22, 0, 0], [0.22, 0, 0], [0.27, 0.22, 0], [0.13, 0.1, 0],
                    [0, 0.26, 0], [-0.13, 0.1, 0], [-0.27, 0.22, 0],
-                   color=GOLD, fill_color=GOLD, fill_opacity=1, stroke_width=0)
+                   color=WEIGHTED_IMPORTANCE, fill_color=WEIGHTED_IMPORTANCE,
+                   fill_opacity=1, stroke_width=0)
 
 
 class SceneThree(NarratedScene, VoiceoverScene):
@@ -178,7 +179,7 @@ class SceneThree(NarratedScene, VoiceoverScene):
         self.add(closing)
         headline = Text(QUESTION_LINE, font=FONT, font_size=SUBTITLE_SIZE, color=TEXT)
         headline.move_to([0, HEADLINE_Y, 0])
-        wordmark = Text("WIPRAG", font=FONT, font_size=TITLE_SIZE, color=GOLD)
+        wordmark = Text("WIPRAG", font=FONT, font_size=TITLE_SIZE, color=WEIGHTED_IMPORTANCE)
         wordmark.move_to(headline)
         expansion = concept_caption(EXPANSION, self.camera)
         text = NARRATION[0]
@@ -227,26 +228,27 @@ class SceneThree(NarratedScene, VoiceoverScene):
                       run_time=self.beat(tracker, 0, 0.25, "Zoom into corpus"))
             self.play(filler.animate.set_color(TEXT_MUTED).set_opacity(FILLER_OPACITY),
                       run_time=self.beat(tracker, 0.25, steps[0], "Filler dims"))
-            # Activation: each fact-carrying word lights up in gold, one group at a time.
+            # Activation: fact-carrying words take on the weighted approach's green.
             for group, start, end, fact in zip(facts, steps, steps[1:], FACT_WORDS):
                 middle = (start + end) / 2
-                self.play(*(glyphs.animate.set_color(GOLD).scale(TOKEN_PULSE) for glyphs in group),
-                          run_time=self.beat(tracker, start, middle, f"Gold {fact}"))
+                self.play(*(glyphs.animate.set_color(WEIGHTED_IMPORTANCE).scale(TOKEN_PULSE)
+                            for glyphs in group),
+                          run_time=self.beat(tracker, start, middle, f"Highlight {fact}"))
                 self.play(*(glyphs.animate.scale(1 / TOKEN_PULSE) for glyphs in group),
                           run_time=self.beat(tracker, middle, end, f"Settle {fact}"))
         self.corpus, self.facts, self.filler = lines, facts, filler
 
     def animate_weighted_encoding(self):
         adapter, cells = gridded_adapter(ADAPTER_START)
-        # Violet identifies parameter structure; gold fills mark weighted learning.
-        adapter[0].set_stroke(ENCODING)
-        cells.set_stroke(ENCODING)
-        targets = shaded(cells, WEIGHTED_SHADES, GOLD)
+        # The weighted adapter carries the same green as the important tokens.
+        adapter[0].set_stroke(WEIGHTED_IMPORTANCE)
+        cells.set_stroke(WEIGHTED_IMPORTANCE)
+        targets = shaded(cells, WEIGHTED_SHADES, WEIGHTED_IMPORTANCE)
         with self.paused_beat(2) as tracker:
             self.play(self.corpus.animate.scale(CORPUS_SCALE).move_to([HALF_X, MODEL_Y, 0]),
                       FadeIn(adapter), FadeIn(cells),
                       run_time=self.beat(tracker, 0, 0.22, "Corpus and adapter"))
-            # Relevant tokens flow in; the cells shade gold, harder than before.
+            # Relevant tokens flow in; the cells shade green, harder than before.
             flowing = [glyphs.copy().set_z_index(1) for group in self.facts for glyphs in group]
             grid = cells.get_center()
             self.play(LaggedStart(*(token.animate.move_to(grid).scale(0.4).set_opacity(0)
@@ -270,12 +272,12 @@ class SceneThree(NarratedScene, VoiceoverScene):
         baseline = Line([-HALF_X - 1.3, BAR_BASE_Y, 0], [HALF_X + 1.3, BAR_BASE_Y, 0],
                         color=TEXT_MUTED, stroke_width=1, stroke_opacity=0.45)
         left_bar = bar(-HALF_X, PRAG_BAR_HEIGHT, ENCODING, 0.45)
-        right_bar = bar(HALF_X, WIPRAG_BAR_HEIGHT, GOLD, 0.85)
+        right_bar = bar(HALF_X, WIPRAG_BAR_HEIGHT, WEIGHTED_IMPORTANCE, 0.85)
         left_label = label("PRAG", LABEL_SIZE, ENCODING).next_to(
             baseline, DOWN, buff=0.18).set_x(-HALF_X)
-        right_label = Text("WIPRAG", font=FONT, font_size=LABEL_SIZE * 1.2, color=GOLD,
+        right_label = Text("WIPRAG", font=FONT, font_size=LABEL_SIZE * 1.2, color=WEIGHTED_IMPORTANCE,
                            weight=BOLD).next_to(baseline, DOWN, buff=0.16).set_x(HALF_X)
-        figure = Text(IMPROVEMENT_LABEL, font=FONT, font_size=FIGURE_SIZE, color=GOLD)
+        figure = Text(IMPROVEMENT_LABEL, font=FONT, font_size=FIGURE_SIZE, color=WEIGHTED_IMPORTANCE)
         figure.next_to(right_bar, UP, buff=0.15)
         text = NARRATION[3]
         result = cue(text, "five percent")
