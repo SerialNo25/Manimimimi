@@ -57,6 +57,7 @@ ADAPTER_DOCK_POST_PAUSE_FRACTION = 0.6
 ANSWER_CLEAR_FRACTION = 0.4
 QUESTION_COLOR = TEXT_MUTED
 OUTPUT_COLOR = VIOLET
+ATTENTION_OPACITY_SCALE = 0.7
 
 
 class RAGIntroduction(NarratedScene, VoiceoverScene):
@@ -148,6 +149,8 @@ class RAGIntroduction(NarratedScene, VoiceoverScene):
         step = safe_run_time(duration / len(outputs), "Token generation")
         for token in outputs:
             arcs = AttentionAnimator.arcs(context, token)
+            for arc in arcs:
+                arc.set_stroke(opacity=arc.get_stroke_opacity() * ATTENTION_OPACITY_SCALE)
             flows = []
             for arc in arcs:
                 # Consistent staggering reads as a single gathering of context.
@@ -156,7 +159,8 @@ class RAGIntroduction(NarratedScene, VoiceoverScene):
                 flows.append(AnimationGroup(
                     Succession(Create(arc, run_time=step * 0.65),
                                FadeOut(arc, run_time=step * 0.35)),
-                    ShowPassingFlash(arc.copy().set_stroke(width=1.8, opacity=0.8),
+                    ShowPassingFlash(arc.copy().set_stroke(
+                                         width=1.8, opacity=0.8 * ATTENTION_OPACITY_SCALE),
                                      time_width=0.16, run_time=step,
                                      rate_func=squish_rate_func(linear, pulse_start, pulse_end)),
                 ))

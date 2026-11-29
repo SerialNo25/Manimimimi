@@ -43,7 +43,7 @@ RECORDED_SCRIPT = " ".join(
 
 # Opening title, stage strip and the settled document.
 FILE_WIDTH = 1.5
-STAGES = ("Augment", "Example Generation", "Encode")
+STAGES = ("Augmentation", "Example Generation", "Encoding")
 STAGE_COLORS = (AUGMENTATION, TRAINING_EXAMPLES, ENCODING)
 STAGE_Y = 1.3
 STRIP_Y = 2.7
