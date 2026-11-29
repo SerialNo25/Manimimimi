@@ -56,6 +56,11 @@ POST_GENERATION_PAUSE_FRACTION = 0.10
 POST_REFLOW_PAUSE_FRACTION = 0.10
 POST_GROWTH_PAUSE_FRACTION = 0.30
 POST_SECOND_GENERATION_PAUSE_FRACTION = 0.20
+# Each adapter beat uses its remaining fraction for animation.
+ADAPTER_MORPH_PRE_PAUSE_FRACTION = 0.2
+ADAPTER_MORPH_POST_PAUSE_FRACTION = 0.2
+ADAPTER_DOCK_PRE_PAUSE_FRACTION = 0.01
+ADAPTER_DOCK_POST_PAUSE_FRACTION = 0.6
 # Share that transition between clearing the answer and shifting the pipeline.
 ANSWER_CLEAR_FRACTION = 0.4
 QUESTION_COLOR = TEXT_MUTED
@@ -370,10 +375,13 @@ class RAGIntroduction(VoiceoverScene):
         adapter = AdapterPiece().move_to(self.document)
         # Clause-level segments align the beats with offline speech.
         with self.narration(text="But what if the document stopped being re-read,") as tracker:
+            self.wait(tracker.duration * ADAPTER_MORPH_PRE_PAUSE_FRACTION)
             self.play(FadeOut(self.outputs), FadeOut(self.answer_caption),
                       FadeOut(self.rag_title), FadeOut(self.document_caption),
                       Transform(self.document, adapter, rate_func=smooth),
-                      run_time=tracker.duration)
+                      run_time=tracker.duration * (1 - ADAPTER_MORPH_PRE_PAUSE_FRACTION
+                                                   - ADAPTER_MORPH_POST_PAUSE_FRACTION))
+            self.wait(tracker.duration * ADAPTER_MORPH_POST_PAUSE_FRACTION)
         self.remove(self.document)
         self.document = adapter
         self.add(self.document)
@@ -387,17 +395,21 @@ class RAGIntroduction(VoiceoverScene):
         model_outline = self.model.socket_outline().shift(final_shift)
         final_outputs = self.outputs.copy().shift(final_shift)
         with self.narration(text="and became part of the model instead?") as tracker:
+            self.wait(tracker.duration * ADAPTER_DOCK_PRE_PAUSE_FRACTION)
+            animation_time = tracker.duration * (1 - ADAPTER_DOCK_PRE_PAUSE_FRACTION
+                                                 - ADAPTER_DOCK_POST_PAUSE_FRACTION)
             self.play(self.document.animate.move_to(plugged),
                       self.question.animate.move_to(question_target),
                       Transform(self.question_caption,
                                 self.context_caption(question_target, "Question", QUESTION_COLOR)),
                       Transform(self.model[0], model_outline),
                       self.model[1].animate.shift(final_shift),
-                      run_time=tracker.duration * 0.8)
+                      run_time=animation_time * 0.8)
             self.outputs.move_to(final_outputs)
             self.answer_caption.move_to(self.context_caption(self.outputs, "Answer", OUTPUT_COLOR))
             self.play(FadeIn(self.outputs), FadeIn(self.answer_caption),
-                      run_time=tracker.duration * 0.2)
+                      run_time=animation_time * 0.2)
+            self.wait(tracker.duration * ADAPTER_DOCK_POST_PAUSE_FRACTION)
 
 
 # Preserve the project's existing render and concatenation entry point.
