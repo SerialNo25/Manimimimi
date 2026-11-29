@@ -260,8 +260,9 @@ class SceneTwo(NarratedScene, VoiceoverScene):
             self.play(document.animate.shift(LEFT * HALF_X),
                       FadeIn(augmented), FadeIn(headers),
                       run_time=self.beat(tracker, 0.24, 0.36, "Augmented box"))
-            # Both columns write in together, line by line.
-            self.play(LaggedStart(*(AnimationGroup(Write(left), Write(right))
+            # Write each original box and its text with matching total durations.
+            self.play(LaggedStart(*(AnimationGroup(Write(left, run_time=1),
+                                                    Write(right, run_time=1))
                                     for left, right in zip(rewrites, qa_pairs)),
                                   lag_ratio=0.75),
                       run_time=self.beat(tracker, 0.36, 1, "Columns write"))
