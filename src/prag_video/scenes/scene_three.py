@@ -21,7 +21,7 @@ from prag_video.scenes.scene_two import (
 )
 from prag_video.theme import (
     BACKGROUND, ENCODING, FONT, FRAME_WIDTH, LABEL_SIZE, SUBTITLE_SIZE, TEXT,
-    TEXT_MUTED, TRAINING_EXAMPLES, WEIGHTED_IMPORTANCE,
+    TEXT_MUTED, TRAINING_EXAMPLES, WEIGHTED_BORDER, WEIGHTED_IMPORTANCE,
     TITLE_SIZE,
 )
 from prag_video.voiceover import safe_run_time, speech_service
@@ -77,7 +77,7 @@ TRAINED_FILLER_OPACITY = 0.35
 PAIR_Y = 2.0
 BAR_BASE_Y = -2.5
 BAR_WIDTH = 1.1
-FIGURE_SIZE = SUBTITLE_SIZE * 1.4
+FIGURE_SIZE = SUBTITLE_SIZE * 0.9
 FIGURE_LANDING_SCALE = 0.4
 # After the narration the scene ends on the result, held long enough to read.
 FINAL_HOLD = 2.0
@@ -273,6 +273,7 @@ class SceneThree(NarratedScene, VoiceoverScene):
                         color=TEXT_MUTED, stroke_width=1, stroke_opacity=0.45)
         left_bar = bar(-HALF_X, PRAG_BAR_HEIGHT, ENCODING, 0.45)
         right_bar = bar(HALF_X, WIPRAG_BAR_HEIGHT, WEIGHTED_IMPORTANCE, 0.85)
+        right_bar.set_stroke(WEIGHTED_BORDER, width=1.5, opacity=1)
         left_label = label("PRAG", LABEL_SIZE, ENCODING).next_to(
             baseline, DOWN, buff=0.18).set_x(-HALF_X)
         right_label = Text("WIPRAG", font=FONT, font_size=LABEL_SIZE * 1.2, color=WEIGHTED_IMPORTANCE,

@@ -1,6 +1,6 @@
 """Shared Neural Nocturne visual constants."""
 
-from manim import ManimColor
+from manim import ManimColor, interpolate_color
 
 BACKGROUND = ManimColor("#061525")
 SURFACE = ManimColor("#102B40")
@@ -22,6 +22,7 @@ AUGMENTATION = DOCUMENT
 TRAINING_EXAMPLES = GOLD
 ENCODING = PARAMETERS
 WEIGHTED_IMPORTANCE = LIGHT_GREEN
+WEIGHTED_BORDER = interpolate_color(LIGHT_GREEN, TEXT, 0.45)
 
 FONT = "Gill Sans"
 TITLE_SIZE = 48
