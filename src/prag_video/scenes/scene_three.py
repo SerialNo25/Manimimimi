@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from manim import (
     BOLD, DOWN, UP, FadeIn, FadeOut, GrowFromEdge, LaggedStart, Line, Polygon, Rectangle,
-    RoundedRectangle, Text, Transform, VGroup, Write,
+    ReplacementTransform, RoundedRectangle, Text, Transform, VGroup, Write,
     linear, smooth, squish_rate_func,
 )
 from manim_voiceover import VoiceoverScene
@@ -58,6 +58,8 @@ QUESTION_LINE = "Can we learn only what matters?"
 # Share of beat 0's animation time used to write the question; the WIPRAG
 # wordmark and expansion use the remainder (excluding the opening hold).
 QUESTION_WRITE_FRACTION = 0.3
+EXPANSION_FONT_SIZE = LABEL_SIZE * 0.65
+EXPANSION_MARGIN = 0.2
 HEADLINE_Y = 2.55
 DIM_OPACITY = 0.3
 RECEDE_SCALE = 0.8
@@ -179,8 +181,13 @@ class SceneThree(NarratedScene, VoiceoverScene):
         headline.move_to([0, HEADLINE_Y, 0])
         wordmark = Text("WIPRAG", font=FONT, font_size=TITLE_SIZE, color=GOLD)
         wordmark.move_to(headline)
-        expansion = Text(EXPANSION, font=FONT, font_size=LABEL_SIZE, color=TEXT_MUTED)
-        expansion.next_to(wordmark, DOWN, buff=0.15)
+        expansion = Text(EXPANSION,
+                         font=FONT, font_size=EXPANSION_FONT_SIZE,
+                         color=TEXT_MUTED).set_opacity(0.75)
+        expansion.move_to([
+            -self.camera.frame_width / 2 + EXPANSION_MARGIN + expansion.width / 2,
+            -self.camera.frame_height / 2 + EXPANSION_MARGIN + expansion.height / 2, 0,
+        ])
         text = NARRATION[0]
         ask = cue(text, "learn only what matters")
         if not 0 < QUESTION_WRITE_FRACTION < 1:
@@ -194,9 +201,9 @@ class SceneThree(NarratedScene, VoiceoverScene):
                       run_time=self.beat(tracker, ask, introduce, "Question draws"))
             # The wordmark lands first; its expansion follows as a gloss.
             gloss = introduce + 0.55 * (1 - introduce)
-            self.play(FadeOut(headline, shift=UP * 0.2), FadeIn(wordmark, shift=UP * 0.2),
+            self.play(ReplacementTransform(headline, wordmark, rate_func=smooth),
                       run_time=self.beat(tracker, introduce, gloss, "WIPRAG wordmark"))
-            self.play(FadeIn(expansion, shift=UP * 0.05),
+            self.play(FadeIn(expansion),
                       run_time=self.beat(tracker, gloss, 1, "WIPRAG expansion"))
         self.closing, self.wordmark, self.expansion = closing, wordmark, expansion
 
@@ -222,7 +229,7 @@ class SceneThree(NarratedScene, VoiceoverScene):
         steps = (0.4, 0.7, 1.0)
         with self.paused_beat(1) as tracker:
             # Zoom in on the training corpus built in Scene Two.
-            self.play(FadeOut(self.closing), FadeOut(self.expansion), Transform(self.wordmark, tag),
+            self.play(FadeOut(self.closing), Transform(self.wordmark, tag),
                       FadeIn(lines, scale=0.6),
                       run_time=self.beat(tracker, 0, 0.25, "Zoom into corpus"))
             self.play(filler.animate.set_color(TEXT_MUTED).set_opacity(FILLER_OPACITY),
@@ -280,7 +287,8 @@ class SceneThree(NarratedScene, VoiceoverScene):
         text = NARRATION[3]
         result = cue(text, "five percent")
         with self.paused_beat(3) as tracker:
-            self.play(FadeOut(self.corpus), FadeOut(self.wordmark), FadeIn(right_model),
+            self.play(FadeOut(self.corpus), FadeOut(self.wordmark), FadeOut(self.expansion),
+                      FadeIn(right_model),
                       run_time=self.beat(tracker, 0, 0.08, "Clear corpus"))
             # Same docking as before: the socket opens as the weighted adapter arrives.
             self.play(self.weighted.animate.shift(plugged - self.weighted_piece.get_center()),
