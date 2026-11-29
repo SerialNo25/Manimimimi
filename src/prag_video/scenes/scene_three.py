@@ -20,8 +20,8 @@ from prag_video.scenes.scene_two import (
     PAIR_PAD, ROW_GAP, TRAINING_EXAMPLE, column_width, item,
 )
 from prag_video.theme import (
-    BACKGROUND, DOCUMENT, FONT, FRAME_WIDTH, GOLD, LABEL_SIZE, PARAMETERS, SUBTITLE_SIZE, TEXT,
-    TEXT_MUTED,
+    BACKGROUND, ENCODING, FONT, FRAME_WIDTH, GOLD, LABEL_SIZE, SUBTITLE_SIZE, TEXT,
+    TEXT_MUTED, TRAINING_EXAMPLES,
     TITLE_SIZE,
 )
 from prag_video.voiceover import safe_run_time, speech_service
@@ -35,7 +35,7 @@ NARRATION = (
 )
 # Per-beat fractions; animations share the time remaining between the pauses.
 BEAT_PRE_PAUSE_FRACTIONS = (0.05, 0.05, 0.05, 0.05)
-BEAT_POST_PAUSE_FRACTIONS = (0.10, 0.10, 0.10, 0.10)
+BEAT_POST_PAUSE_FRACTIONS = (0.0, 0.10, 0.10, 0.10)
 RECORDED_SCRIPT = " ".join(
     f"<bookmark mark='beat_{index}'/>{line}" for index, line in enumerate(NARRATION)
 ) + f"<bookmark mark='beat_{len(NARRATION)}'/>"
@@ -55,6 +55,9 @@ TAG_Y = 2.7
 # Beat 0: the question, then the wordmark and its expansion, above the dimmed composition.
 EXPANSION = "Weighted Importance Parametric Retrieval-Augmented Generation"
 QUESTION_LINE = "Can we learn only what matters?"
+# Share of beat 0's animation time used to write the question; the WIPRAG
+# wordmark and expansion use the remainder (excluding the opening hold).
+QUESTION_WRITE_FRACTION = 0.3
 HEADLINE_Y = 2.55
 DIM_OPACITY = 0.3
 RECEDE_SCALE = 0.8
@@ -102,6 +105,8 @@ def docked_pair(model_x, y, shades, color):
     model = LLMBlock(model_x, y)
     model[0].become(model.socket_outline())
     adapter, cells = gridded_adapter((model_x - 1.2, y))
+    adapter[0].set_stroke(ENCODING)
+    cells.set_stroke(ENCODING)
     for cell, target in zip(cells, shaded(cells, shades, color)):
         cell.become(target)
     return VGroup(model, adapter, cells)
@@ -177,7 +182,10 @@ class SceneThree(NarratedScene, VoiceoverScene):
         expansion = Text(EXPANSION, font=FONT, font_size=LABEL_SIZE, color=TEXT_MUTED)
         expansion.next_to(wordmark, DOWN, buff=0.15)
         text = NARRATION[0]
-        ask, introduce = cue(text, "learn only what matters"), cue(text, "Introducing WIPRAG")
+        ask = cue(text, "learn only what matters")
+        if not 0 < QUESTION_WRITE_FRACTION < 1:
+            raise ValueError("QUESTION_WRITE_FRACTION must be between 0 and 1")
+        introduce = ask + (1 - ask) * QUESTION_WRITE_FRACTION
         with self.paused_beat(0) as tracker:
             self.wait(self.beat(tracker, 0, ask, "Hold on Scene Two"))
             self.play(closing.animate.set_opacity(DIM_OPACITY).scale(RECEDE_SCALE)
@@ -196,9 +204,11 @@ class SceneThree(NarratedScene, VoiceoverScene):
         # The same blocks Scene Two stacked into its "Training examples" box.
         width = column_width()
         blocks = VGroup(*(item(text, width) for text in TRAINING_EXAMPLE))
+        for block in blocks:
+            block[0].set_stroke(TRAINING_EXAMPLES)
         blocks.arrange(DOWN, buff=ROW_GAP)
         outline = RoundedRectangle(width=width + 2 * PAIR_PAD, height=blocks.height + 2 * PAIR_PAD,
-                                   corner_radius=0.07, stroke_color=DOCUMENT, stroke_width=1,
+                                   corner_radius=0.07, stroke_color=TRAINING_EXAMPLES, stroke_width=1,
                                    stroke_opacity=0.6, fill_opacity=0).move_to(blocks)
         lines = VGroup(outline, blocks).scale(CORPUS_ZOOM).move_to([0, -0.1, 0])
         texts = [block[1] for block in blocks]
@@ -228,9 +238,9 @@ class SceneThree(NarratedScene, VoiceoverScene):
 
     def animate_weighted_encoding(self):
         adapter, cells = gridded_adapter(ADAPTER_START)
-        # The weighted adapter is gold throughout, like the tokens it was trained on.
-        adapter[0].set_stroke(GOLD)
-        cells.set_stroke(GOLD)
+        # Violet identifies parameter structure; gold fills mark weighted learning.
+        adapter[0].set_stroke(ENCODING)
+        cells.set_stroke(ENCODING)
         targets = shaded(cells, WEIGHTED_SHADES, GOLD)
         with self.paused_beat(2) as tracker:
             self.play(self.corpus.animate.scale(CORPUS_SCALE).move_to([HALF_X, MODEL_Y, 0]),
@@ -255,13 +265,14 @@ class SceneThree(NarratedScene, VoiceoverScene):
         right_model = LLMBlock(HALF_X + DOCKED_SHIFT, PAIR_Y)
         right_socket = right_model.socket_outline()
         plugged = [right_model.get_x() - 1.2, PAIR_Y, 0]
-        left = docked_pair(-HALF_X + DOCKED_SHIFT, PAIR_Y, UNWEIGHTED_SHADES, PARAMETERS)
+        left = docked_pair(-HALF_X + DOCKED_SHIFT, PAIR_Y, UNWEIGHTED_SHADES, ENCODING)
         winner = crown().scale(0.8).next_to(right_model, UP, buff=0.08).set_x(HALF_X)
         baseline = Line([-HALF_X - 1.3, BAR_BASE_Y, 0], [HALF_X + 1.3, BAR_BASE_Y, 0],
                         color=TEXT_MUTED, stroke_width=1, stroke_opacity=0.45)
-        left_bar = bar(-HALF_X, PRAG_BAR_HEIGHT, PARAMETERS, 0.45)
+        left_bar = bar(-HALF_X, PRAG_BAR_HEIGHT, ENCODING, 0.45)
         right_bar = bar(HALF_X, WIPRAG_BAR_HEIGHT, GOLD, 0.85)
-        left_label = label("PRAG", LABEL_SIZE).next_to(baseline, DOWN, buff=0.18).set_x(-HALF_X)
+        left_label = label("PRAG", LABEL_SIZE, ENCODING).next_to(
+            baseline, DOWN, buff=0.18).set_x(-HALF_X)
         right_label = Text("WIPRAG", font=FONT, font_size=LABEL_SIZE * 1.2, color=GOLD,
                            weight=BOLD).next_to(baseline, DOWN, buff=0.16).set_x(HALF_X)
         figure = Text(IMPROVEMENT_LABEL, font=FONT, font_size=FIGURE_SIZE, color=GOLD)
