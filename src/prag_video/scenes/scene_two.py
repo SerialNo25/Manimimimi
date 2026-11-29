@@ -16,8 +16,8 @@ from prag_video.components.composition import (
 )
 from prag_video.prerecorded import PrerecordedSpeechService
 from prag_video.theme import (
-    BACKGROUND, BASELINE, CONNECTION, DOCUMENT, FRAME_WIDTH, LABEL_SIZE, SUBTITLE_SIZE, SURFACE,
-    TEXT,
+    AUGMENTATION, BACKGROUND, BASELINE, DOCUMENT, ENCODING, FRAME_WIDTH, LABEL_SIZE,
+    SUBTITLE_SIZE, SURFACE, TEXT, TRAINING_EXAMPLES,
 )
 from prag_video.voiceover import safe_run_time, speech_service
 
@@ -49,7 +49,8 @@ DRIFT = 0.6
 IDLE_MODEL_X = 2.9
 DIM_STROKE = 0.45
 DIM_TEXT = 0.55
-STAGES = ("Augment", "Example generation", "Encode")
+STAGES = ("Augment", "Example Generation", "Encode")
+STAGE_COLORS = (AUGMENTATION, TRAINING_EXAMPLES, ENCODING)
 STAGE_Y = 1.3
 STRIP_Y = 2.7
 
@@ -88,9 +89,9 @@ def cue(text, phrase):
     return text.index(phrase) / len(text)
 
 
-def stage_window(target):
+def stage_window(target, color):
     return RoundedRectangle(width=target.width + 0.3, height=target.height + 0.22,
-                            corner_radius=0.08, stroke_color=CONNECTION, stroke_width=1.25,
+                            corner_radius=0.08, stroke_color=color, stroke_width=1.25,
                             fill_opacity=0).move_to(target)
 
 
@@ -102,12 +103,12 @@ def item(text, width):
     return VGroup(box, label(text, ROW_FONT, TEXT).move_to(box))
 
 
-def titled_box(title, width, height, x, top=BOX_TOP):
+def titled_box(title, width, height, x, top=BOX_TOP, color=DOCUMENT):
     """A thin document frame with its title centred at the top."""
     frame = RoundedRectangle(width=width, height=height, corner_radius=0.1,
-                             stroke_color=DOCUMENT, stroke_width=1.25, fill_opacity=0)
+                             stroke_color=color, stroke_width=1.25, fill_opacity=0)
     frame.move_to([x, top - height / 2, 0])
-    heading = label(title)
+    heading = label(title, color=color)
     heading.move_to([x, top - BOX_PAD - heading.height / 2, 0])
     return VGroup(frame, heading)
 
@@ -201,11 +202,12 @@ class SceneTwo(NarratedScene, VoiceoverScene):
                       run_time=self.beat(tracker, learn, 1, "Files drift to model"))
 
     def animate_stages(self):
-        labels = VGroup(*(label(s, SUBTITLE_SIZE) for s in STAGES))
+        labels = VGroup(*(label(s, SUBTITLE_SIZE, color)
+                          for s, color in zip(STAGES, STAGE_COLORS)))
         labels.arrange(RIGHT, buff=0.8).move_to([0, STAGE_Y, 0])
         strip = labels.copy().scale(LABEL_SIZE / SUBTITLE_SIZE).arrange(RIGHT, buff=0.6)
         strip.move_to([0, STRIP_Y, 0])
-        self.window = stage_window(strip[0])
+        self.window = stage_window(strip[0], STAGE_COLORS[0])
         focus = self.files[PROJECT_FILES.index(FOCUS_FILE)]
         others = [b for b in self.files if b is not focus]
         # The survivor becomes the generic document while the others leave.
@@ -272,7 +274,8 @@ class SceneTwo(NarratedScene, VoiceoverScene):
 
     def animate_example_generation(self):
         width, box_width, box_height, row_ys = pair_layout()
-        training = titled_box("Training examples", box_width, box_height, HALF_X)
+        training = titled_box("Training Examples", box_width, box_height, HALF_X,
+                             color=TRAINING_EXAMPLES)
         # One example: the first rewrite, then its question, then its answer, stacked.
         blocks = tuple(getattr(self, column)[row] for column, row in EXAMPLE_BLOCKS)
         step = ROW_HEIGHT + ROW_GAP
@@ -280,14 +283,14 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         outline = RoundedRectangle(width=width + 2 * PAIR_PAD,
                                    height=len(blocks) * ROW_HEIGHT + (len(blocks) - 1) * ROW_GAP
                                    + 2 * PAIR_PAD,
-                                   corner_radius=0.07, stroke_color=DOCUMENT, stroke_width=1,
+                                   corner_radius=0.07, stroke_color=TRAINING_EXAMPLES, stroke_width=1,
                                    stroke_opacity=0.6, fill_opacity=0)
         outline.move_to([HALF_X, (targets[0][1] + targets[-1][1]) / 2, 0])
         # The document is gone before the sliding box reaches it (about 40% in).
         leaving = squish_rate_func(smooth, 0, 0.35)
         with self.paused_beat(4) as tracker:
             # The augmented box takes the left half; the document fades as it approaches.
-            self.play(Transform(self.window, stage_window(self.stages[1])),
+            self.play(Transform(self.window, stage_window(self.stages[1], STAGE_COLORS[1])),
                       VGroup(self.augmented, self.rewrites, self.qa_pairs)
                       .animate.shift(LEFT * 2 * HALF_X),
                       FadeOut(self.document, rate_func=leaving),
@@ -300,7 +303,9 @@ class SceneTwo(NarratedScene, VoiceoverScene):
                     ("Rewrite moves in", "Question moves in", "Answer moves in")):
                 # Draw on top: the rewrite crosses the Q&A column on its way over.
                 block.set_z_index(1)
-                self.play(block.animate.move_to(target),
+                selected = block.copy().move_to(target)
+                selected[0].set_stroke(TRAINING_EXAMPLES)
+                self.play(Transform(block, selected),
                           run_time=self.beat(tracker, start, end, name))
             self.play(Create(outline), run_time=self.beat(tracker, 0.9, 1, "Example outlined"))
         self.training = training
@@ -315,7 +320,11 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         # they stay visible until they arrive; the grid then shades from them.
         sinks = [cells.copy().set_fill(opacity=0) for _ in blocks]
         with self.paused_beat(5) as tracker:
-            self.play(Transform(self.window, stage_window(self.stages[2])),
+            self.play(Transform(self.window, stage_window(self.stages[2], STAGE_COLORS[2])),
+                      self.training[0].animate.set_stroke(ENCODING),
+                      self.training[1].animate.set_color(ENCODING),
+                      outline.animate.set_stroke(ENCODING),
+                      *(block[0].animate.set_stroke(ENCODING) for block in blocks),
                       FadeOut(self.augmented), FadeOut(self.remaining),
                       run_time=self.beat(tracker, 0, 0.15, "Window to encode"))
             self.play(FadeIn(adapter), FadeIn(cells),

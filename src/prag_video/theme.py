@@ -16,6 +16,11 @@ PARAMETERS = VIOLET
 IMPORTANT_TOKEN = GOLD
 CONNECTION = TEAL
 
+# Scene Two's progression: document content, selected examples, model parameters.
+AUGMENTATION = DOCUMENT
+TRAINING_EXAMPLES = GOLD
+ENCODING = PARAMETERS
+
 FONT = "Gill Sans"
 TITLE_SIZE = 48
 SUBTITLE_SIZE = 32
