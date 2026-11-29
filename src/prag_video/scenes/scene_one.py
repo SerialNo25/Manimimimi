@@ -1,19 +1,18 @@
 """From retrieval at inference time to a document-specific adapter."""
 
-import numpy as np
-from contextlib import contextmanager
-from types import SimpleNamespace
-
 from manim import (
-    DOWN, LEFT, RIGHT, UP, AnimationGroup, Create, CubicBezier, FadeIn, FadeOut, LaggedStart,
-    Line, Polygon, RoundedRectangle, ShowPassingFlash, Succession, Text, Transform,
-    VGroup, VMobject, config, linear, logger, smooth, squish_rate_func,
+    DOWN, LEFT, RIGHT, UP, AnimationGroup, Create, FadeIn, FadeOut, LaggedStart,
+    Line, ShowPassingFlash, Succession, Text, Transform,
+    VGroup, linear, smooth, squish_rate_func,
 )
 from manim_voiceover import VoiceoverScene
 
+from prag_video.components import (
+    TOKEN_FONT_SIZE, AdapterPiece, AttentionAnimator, DocumentBlock, LLMBlock, NarratedScene,
+    TokenRow,
+)
 from prag_video.theme import (
-    BACKGROUND, DOCUMENT, FONT, GOLD, LABEL_SIZE, SUBTITLE_SIZE, SURFACE, TEAL, TEXT,
-    PARAMETERS, TEXT_MUTED, VIOLET,
+    BACKGROUND, BASELINE, DOCUMENT, FONT, FRAME_WIDTH, SUBTITLE_SIZE, TEXT, TEXT_MUTED, VIOLET,
 )
 from prag_video.voiceover import scene_one_speech_service, safe_run_time
 from prag_video.prerecorded import PrerecordedSpeechService
@@ -33,17 +32,9 @@ RECORDED_SCRIPT = " ".join(
     f"<bookmark mark='beat_{index}'/>{line}" for index, line in enumerate(NARRATION)
 ) + f"<bookmark mark='beat_{len(NARRATION)}'/>"
 
-# Layout and visual tuning for the first preview.
-FRAME_WIDTH = 10.5
-BASELINE = -0.35
+# Layout and visual tuning for the first preview. Shared framing (FRAME_WIDTH,
+# BASELINE) lives in the theme; token and block geometry live with the components.
 MODEL_X = 2.5
-MODEL_HEIGHT = 1.4
-MODEL_CORNER_RADIUS = 0.16
-MODEL_COLOR = TEAL
-TOKEN_HEIGHT = 0.48
-TOKEN_FONT_SIZE = LABEL_SIZE * 0.85
-TOKEN_PADDING = 0.075
-TOKEN_GAP = 0.055
 CONTEXT_GAP = 0.3
 FRAME_MARGIN = 0.65
 DOCUMENT_TOKENS = ("Ice", "is", "a", "cold", "…")
@@ -67,134 +58,7 @@ QUESTION_COLOR = TEXT_MUTED
 OUTPUT_COLOR = VIOLET
 
 
-class TokenRow(VGroup):
-    """A row of independently addressable, boxed representative tokens."""
-
-    def __init__(self, labels, color):
-        tokens = []
-        for label in labels:
-            # A temporary capital provides the same font baseline for every
-            # word, including lowercase letters, punctuation, and descenders.
-            text = Text("H" + label, font=FONT, font_size=TOKEN_FONT_SIZE,
-                        color=TEXT, disable_ligatures=True)
-            reference = text[0]
-            reference_y = reference.get_center()[1]
-            text.remove(reference)
-            text.shift(UP * -reference_y).set_x(0)
-            text.text = label
-            box = RoundedRectangle(width=text.width + 2 * TOKEN_PADDING,
-                                   height=TOKEN_HEIGHT, corner_radius=0.045,
-                                   color=color, fill_color=SURFACE,
-                                   fill_opacity=1, stroke_width=1.25)
-            tokens.append(VGroup(box, text))
-        super().__init__(*tokens)
-        self.arrange(RIGHT, buff=TOKEN_GAP)
-
-
-class DocumentBlock(VGroup):
-    def __init__(self, width=2.0, label="Document", color=DOCUMENT):
-        box = RoundedRectangle(width=width, height=TOKEN_HEIGHT,
-                               corner_radius=0.045, color=color,
-                               fill_color=SURFACE, fill_opacity=1, stroke_width=1.5)
-        text = Text(label, font=FONT, font_size=TOKEN_FONT_SIZE, color=TEXT)
-        if text.width > width - 2 * TOKEN_PADDING:
-            text.scale_to_fit_width(width - 2 * TOKEN_PADDING)
-        super().__init__(box, text)
-
-
-class LLMBlock(VGroup):
-    """A plain model block that can open a socket during docking."""
-
-    def __init__(self):
-        x, y = MODEL_X, BASELINE
-        outline = self.outline_at(x, y)
-        label = Text("LLM", font=FONT, font_size=SUBTITLE_SIZE, color=TEXT).move_to([x, y, 0])
-        super().__init__(outline, label)
-
-    @staticmethod
-    def outline_at(x, y, socket_depth=0):
-        """Identical paths let the socket open without moving the corners."""
-        left, right = x - 0.75, x + 0.75
-        bottom, top = y - MODEL_HEIGHT / 2, y + MODEL_HEIGHT / 2
-        radius = MODEL_CORNER_RADIUS
-        handle = radius * 0.55228475
-        shape = VMobject(color=MODEL_COLOR, fill_color=SURFACE,
-                         fill_opacity=1, stroke_width=2)
-        def point(px, py):
-            return np.array([px, py, 0])
-
-        shape.start_new_path(point(left + radius, bottom))
-        shape.add_line_to(point(right - radius, bottom))
-        shape.add_cubic_bezier_curve_to(
-            point(right - radius + handle, bottom),
-            point(right, bottom + radius - handle), point(right, bottom + radius))
-        shape.add_line_to(point(right, top - radius))
-        shape.add_cubic_bezier_curve_to(
-            point(right, top - radius + handle),
-            point(right - radius + handle, top), point(right - radius, top))
-        shape.add_line_to(point(left + radius, top))
-        shape.add_cubic_bezier_curve_to(
-            point(left + radius - handle, top),
-            point(left, top - radius + handle), point(left, top - radius))
-        for vertex in (
-            [left, y + 0.22, 0], [left + socket_depth, y + 0.22, 0],
-            [left + socket_depth, y - 0.22, 0], [left, y - 0.22, 0],
-            [left, bottom + radius, 0],
-        ):
-            shape.add_line_to(np.array(vertex))
-        shape.add_cubic_bezier_curve_to(
-            point(left, bottom + radius - handle),
-            point(left + radius - handle, bottom), point(left + radius, bottom))
-        shape.close_path()
-        return shape
-
-    def socket_outline(self):
-        """Build the matching cutout at the model's current position."""
-        x, y, _ = self.get_center()
-        return self.outline_at(x, y, socket_depth=0.2)
-
-
-class AdapterPiece(VGroup):
-    """A labeled document adapter with one connector on its right edge."""
-
-    def __init__(self):
-        outline = Polygon(
-            [-0.65, -0.55, 0], [0.45, -0.55, 0], [0.45, -0.22, 0],
-            [0.65, -0.22, 0], [0.65, 0.22, 0], [0.45, 0.22, 0],
-            [0.45, 0.55, 0], [-0.65, 0.55, 0],
-            color=PARAMETERS, fill_color=SURFACE, fill_opacity=1, stroke_width=2,
-        )
-        label = Text("Doc.", font=FONT, font_size=LABEL_SIZE, color=TEXT)
-        label.move_to(LEFT * 0.1)
-        super().__init__(outline, label)
-
-
-class AttentionAnimator:
-    """Illustrative weighted links from available tokens to a prediction."""
-
-    @staticmethod
-    def arcs(context, target):
-        arcs = VGroup()
-        end = target.get_top() + UP * 0.05
-        longest_span = max(abs(end[0] - token.get_top()[0]) for token in context)
-        # A nested fan clears the model's upper edge while leaving title space.
-        max_rise = 2.2 * TOKEN_HEIGHT
-        for token in context:
-            start = token.get_top() + UP * 0.05
-            height = max_rise / 0.75 * abs(end[0] - start[0]) / longest_span
-            inset = 0.6 * height * RIGHT
-            arc = CubicBezier(start, start + inset + UP * height,
-                              end - inset + UP * height, end)
-            # Carry source colors through the links; gold marks the key fact.
-            color = GOLD if token[1].text == "cold" else token[0].get_stroke_color()
-            important = token[1].text == "cold"
-            arc.set_stroke(color, width=1.6 if important else 1.1,
-                           opacity=0.65 if important else 0.38)
-            arcs.add(arc)
-        return arcs
-
-
-class RAGIntroduction(VoiceoverScene):
+class RAGIntroduction(NarratedScene, VoiceoverScene):
     def construct(self):
         self.setup_scene()
         self._narration_index = 0
@@ -216,34 +80,10 @@ class RAGIntroduction(VoiceoverScene):
         self.animate_document_growth()
         self.animate_parametric_transition()
 
-    @contextmanager
-    def narration(self, text):
-        """Keep synthetic clauses; budget recorded beats from the shared track."""
-        tracker = getattr(self, "_recorded_tracker", None)
-        if tracker is None:
-            with self.voiceover(text=text) as synthetic:
-                yield synthetic
-            return
-        index = self._narration_index
-        self._narration_index += 1
-        self.wait_until_bookmark(f"beat_{index}")
-        end = tracker.bookmark_times[f"beat_{index + 1}"]
-        duration = safe_run_time(end - self.renderer.time, f"Narration beat {index}")
-        yield SimpleNamespace(
-            duration=duration,
-            time_until_bookmark=tracker.time_until_bookmark,
-            get_remaining_duration=tracker.get_remaining_duration,
-            bookmark_times=tracker.bookmark_times,
-        )
-        if self.renderer.time - end > 1 / config.frame_rate:
-            logger.warning("Narration beat %d missed its end bookmark by %.3fs",
-                           index, self.renderer.time - end)
-        self.safe_wait(end - self.renderer.time)
-
     def setup_scene(self):
         self.camera.background_color = BACKGROUND
         self.set_speech_service(scene_one_speech_service())
-        self.model = LLMBlock()
+        self.model = LLMBlock(MODEL_X, BASELINE)
         self.document = TokenRow(DOCUMENT_TOKENS, DOCUMENT)
         self.question = TokenRow(QUESTION_TOKENS, QUESTION_COLOR)
         self.input_tokens = VGroup(self.document, self.question).arrange(RIGHT, buff=CONTEXT_GAP)
