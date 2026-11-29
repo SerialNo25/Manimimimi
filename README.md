@@ -74,26 +74,38 @@ included in the voiceover cache key.
 
 ## Human narration and bookmarks
 
-Scene One supports a complete external recording at
-`media/voiceovers/human-narrations/VO.wav`. Install the optional local
-transcription backend (Whisper and stable-ts, the backend used by Manim
-Voiceover):
+Each scene chooses its recording using its own path in
+`src/prag_video/theme.py`:
+
+- `SCENE_ONE_RECORDING`: `media/voiceovers/human-narrations/VO.wav`
+- `SCENE_TWO_RECORDING`: `media/voiceovers/human-narrations/VO2.wav`
+
+Place the corresponding narration at each path, or edit the paths in the theme.
+Paths are relative to the project root (absolute paths also work). The selected
+file is transcribed and matched to that scene's `NARRATION` script; filenames
+are not chosen automatically. A single full recording can be used for both
+scenes by setting both paths to it, provided it contains both scenes' scripts.
+Keep backups outside `media/`, which is ignored by Git.
+
+Install the optional local transcription backend (Whisper and stable-ts, the
+backend used by Manim Voiceover):
 
 ```bash
 uv sync --locked --extra transcribe
 PRAG_NARRATION_SOURCE=prerecorded uv run --extra transcribe prag-video render SceneOne --quality l
+PRAG_NARRATION_SOURCE=prerecorded uv run --extra transcribe prag-video render SceneTwo --quality l
 ```
 
 Alternatively set `NARRATION_SOURCE = "prerecorded"` in `theme.py`. Set it to
-`"say"` for rapid synthetic previews. `SCENE_ONE_RECORDING`,
+`"say"` for rapid synthetic previews. Both recording paths,
 `TRANSCRIPTION_MODEL` (default `base`) and `TRANSCRIPTION_OPTIONS` are configured
 there too. Transcription runs on CPU; the first use downloads model weights and
 then works locally without API keys. No microphone recorder is used.
 
-The recording is automatically included in the scene's video. Scene One plays
-it once across all its visual sections, using the bookmarks in `RECORDED_SCRIPT`
-as timing boundaries. Existing fixed animations consume real time in that track.
-The synthetic preview keeps its existing clause-level voiceover blocks.
+The recording is automatically included in the scene's video. Each scene plays
+its matched excerpt continuously across its visual sections, using the
+bookmarks in its `RECORDED_SCRIPT` as timing boundaries. The synthetic preview
+uses separate narration blocks.
 
 Raw transcription lives in `media/voiceovers/transcriptions/`, keyed by audio
 content, model, transcription options and backend versions. Replacing audio or
@@ -135,6 +147,7 @@ that mapping. Values are seconds in the **original recording**, not scene time.
 Generic services accept the same mapping via `bookmark_overrides=` on the
 constructor or a voiceover block. Corrections must be chronological and inside
 the selected audio range; they never alter raw word timestamps.
+Scene Two has its own `SCENE_TWO_BOOKMARK_OVERRIDES` setting.
 
 For scenes with multiple voiceover blocks the service automatically matches each
 block to the next relevant part of the recording and creates cached MP3 excerpts.

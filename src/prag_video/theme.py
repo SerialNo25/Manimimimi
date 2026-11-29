@@ -44,5 +44,5 @@ TRANSCRIPTION_OPTIONS = {"language": "en", "device": "cpu", "fp16": False}
 # bookmark names -> seconds in that scene's original WAV.
 SCENE_ONE_RECORDING = "media/voiceovers/human-narrations/VO.wav"
 SCENE_ONE_BOOKMARK_OVERRIDES = {}
-SCENE_TWO_RECORDING = "media/voiceovers/human-narrations/VO.wav"
+SCENE_TWO_RECORDING = "media/voiceovers/human-narrations/VO2.wav"
 SCENE_TWO_BOOKMARK_OVERRIDES = {}

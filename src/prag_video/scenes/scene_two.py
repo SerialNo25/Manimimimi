@@ -23,7 +23,7 @@ NARRATION = (
     "PRAG learns documents in three steps.",
     "First we augment the original document by rewriting the text and generating question and answer pairs derived from it.",
     "From those we assemble a small training set,",
-    "and we train a low-rank adapter on it.",
+    "and train a low-rank adapter on it.",
     "Attach it to the model, and the knowledge becomes available to answer questions directly.",
 )
 RECORDED_SCRIPT = " ".join(
