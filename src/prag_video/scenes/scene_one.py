@@ -50,10 +50,12 @@ DOCUMENT_TOKENS = ("Ice", "is", "a", "cold", "…")
 EXPANDED_DOCUMENT_TOKENS = ("Ice", "is", "a", "cold", "solid", "that", "melts", "…")
 QUESTION_TOKENS = ("Is", "ice", "cold", "?")
 OUTPUT_TOKENS = ("Yes,", "it", "is", "…")
-MIN_GENERATION_STEP = 1.0
-ANSWER_CLEAR_TIME = 0.5
-GROWTH_REFLOW_TIME = 0.6
-PRE_GROWTH_PAUSE = 0.2
+# Fractions of the generation beat; clearing and shifting use the remainder.
+GENERATION_FRACTION = 0.65
+POST_GENERATION_PAUSE_FRACTION = 0.10
+POST_REFLOW_PAUSE_FRACTION = 0.10
+# Share that transition between clearing the answer and shifting the pipeline.
+ANSWER_CLEAR_FRACTION = 0.4
 QUESTION_COLOR = TEXT_MUTED
 OUTPUT_COLOR = VIOLET
 
@@ -294,9 +296,7 @@ class RAGIntroduction(VoiceoverScene):
 
     def generate(self, duration, outputs):
         context = list(self.document) + list(self.question)
-        # Give each prediction a readable beat even for a short spoken clause.
-        minimum = 0 if hasattr(self, "_recorded_tracker") else MIN_GENERATION_STEP
-        step = safe_run_time(max(duration / len(outputs), minimum), "Token generation")
+        step = safe_run_time(duration / len(outputs), "Token generation")
         for token in outputs:
             arcs = AttentionAnimator.arcs(context, token)
             flows = []
@@ -305,9 +305,10 @@ class RAGIntroduction(VoiceoverScene):
                 pulse_start = 0.08
                 pulse_end = 0.9
                 flows.append(AnimationGroup(
-                    Succession(Create(arc, run_time=0.65), FadeOut(arc, run_time=0.35)),
+                    Succession(Create(arc, run_time=step * 0.65),
+                               FadeOut(arc, run_time=step * 0.35)),
                     ShowPassingFlash(arc.copy().set_stroke(width=1.8, opacity=0.8),
-                                     time_width=0.16, run_time=1,
+                                     time_width=0.16, run_time=step,
                                      rate_func=squish_rate_func(linear, pulse_start, pulse_end)),
                 ))
             animations = [
@@ -321,23 +322,32 @@ class RAGIntroduction(VoiceoverScene):
             context.append(token)
 
     def animate_token_generation(self):
-        with self.narration(text="Each token it generates attends to the whole document.") as tracker:
-            self.generate(tracker.duration, self.outputs)
+        with self.narration(text=NARRATION[3].strip()) as tracker:
+            self.generate(tracker.duration * GENERATION_FRACTION, self.outputs)
+            self.wait(tracker.duration * POST_GENERATION_PAUSE_FRACTION)
+            self.reflow_for_document_growth(
+                tracker.duration * (1 - GENERATION_FRACTION
+                                    - POST_GENERATION_PAUSE_FRACTION
+                                    - POST_REFLOW_PAUSE_FRACTION)
+            )
+            self.wait(tracker.duration * POST_REFLOW_PAUSE_FRACTION)
 
-    def animate_document_growth(self):
-        expanded = self.expanded_document
+    def reflow_for_document_growth(self, duration):
+        """Clear the old answer and shift the pipeline during the pause."""
         self.play(FadeOut(self.outputs), FadeOut(self.answer_caption),
-                  run_time=ANSWER_CLEAR_TIME)
+                  run_time=safe_run_time(duration * ANSWER_CLEAR_FRACTION, "Answer fade"))
         self.play(self.document.animate.shift(self.growth_shift),
                   self.question.animate.shift(self.growth_shift),
                   self.model.animate.shift(self.growth_shift),
                   self.document_caption.animate.shift(self.growth_shift),
                   self.question_caption.animate.shift(self.growth_shift),
-                  run_time=GROWTH_REFLOW_TIME)
+                  run_time=safe_run_time(duration * (1 - ANSWER_CLEAR_FRACTION), "Pipeline reflow"))
         self.outputs.shift(self.growth_shift)
         self.answer_caption.shift(self.growth_shift)
-        self.wait(PRE_GROWTH_PAUSE)
-        with self.narration(text="As the document grows,") as tracker:
+
+    def animate_document_growth(self):
+        expanded = self.expanded_document
+        with self.narration(text=NARRATION[4]) as tracker:
             self.play(
                 Transform(self.document, expanded, rate_func=smooth),
                 Transform(self.document_caption,
@@ -345,10 +355,10 @@ class RAGIntroduction(VoiceoverScene):
                           rate_func=smooth),
                 run_time=tracker.duration,
             )
-        self.remove(self.document)
-        self.document = expanded
-        self.add(self.document)
-        with self.narration(text="that cost grows with it.") as tracker:
+            self.remove(self.document)
+            self.document = expanded
+            self.add(self.document)
+        with self.narration(text=NARRATION[5]) as tracker:
             self.generate(tracker.duration, self.outputs)
 
     def animate_parametric_transition(self):
