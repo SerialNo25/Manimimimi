@@ -26,7 +26,7 @@ def render(scene: str, quality: str | None) -> None:
 
 def concatenate() -> None:
     videos = [
-        ROOT / f"media/videos/{scene_path.stem}/1080p30/{name}.mp4"
+        ROOT / f"media/videos/{scene_path.stem}/1080p60/{name}.mp4"
         for name, scene_path in SCENES.items()
     ]
     missing = [path for path in videos if not path.exists()]

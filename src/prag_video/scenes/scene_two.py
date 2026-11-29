@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from manim import (
     DOWN, LEFT, RIGHT, AnimationGroup, FadeIn, FadeOut, GrowArrow, LaggedStart, Create,
-    ReplacementTransform, RoundedRectangle, Transform, VGroup, Write, linear, smooth,
+    Rectangle, ReplacementTransform, RoundedRectangle, Transform, VGroup, Write, linear, smooth,
     squish_rate_func, there_and_back,
 )
 from manim_voiceover import VoiceoverScene
@@ -47,6 +47,8 @@ STAGES = ("Augment", "Example Generation", "Encode")
 STAGE_COLORS = (AUGMENTATION, TRAINING_EXAMPLES, ENCODING)
 STAGE_Y = 1.3
 STRIP_Y = 2.7
+STAGE_HIGHLIGHT_HEIGHT = 0.52
+STAGE_HIGHLIGHT_PADDING = 0.15
 
 # Beats 2-3: titled boxes. The previous artefact sits in the left half, the new
 # one in the right half; both share a top edge below the stage strip.
@@ -84,9 +86,25 @@ def cue(text, phrase):
 
 
 def stage_window(target, color):
-    return RoundedRectangle(width=target.width + 0.3, height=target.height + 0.22,
+    # One shared height avoids jumps caused by different glyph/descender bounds.
+    return RoundedRectangle(width=target.width + 2 * STAGE_HIGHLIGHT_PADDING,
+                            height=STAGE_HIGHLIGHT_HEIGHT,
                             corner_radius=0.08, stroke_color=color, stroke_width=1.25,
-                            fill_opacity=0).move_to(target)
+                            fill_opacity=0).move_to([target.get_center()[0], STRIP_Y, 0])
+
+
+def stage_label(text, color):
+    """Center the letter bodies consistently, regardless of descenders."""
+    lettering = label("H" + text, SUBTITLE_SIZE, color)
+    reference = lettering[0]
+    cap_center_y = reference.get_center()[1]
+    lettering.remove(reference)
+    lettering.shift(DOWN * cap_center_y).set_x(0)
+    # A common invisible guide keeps arrange/scale from re-centering the
+    # individual word bounds and undoing the cap-height alignment.
+    guide = Rectangle(width=lettering.width, height=0.7,
+                      stroke_opacity=0, fill_opacity=0)
+    return VGroup(guide, lettering)
 
 
 def item(text, width):
@@ -188,7 +206,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
                       run_time=self.beat(tracker, learn, 1, "PRAG title"))
 
     def animate_stages(self):
-        labels = VGroup(*(label(s, SUBTITLE_SIZE, color)
+        labels = VGroup(*(stage_label(s, color)
                           for s, color in zip(STAGES, STAGE_COLORS)))
         labels.arrange(RIGHT, buff=0.8).move_to([0, STAGE_Y, 0])
         strip = labels.copy().scale(LABEL_SIZE / SUBTITLE_SIZE).arrange(RIGHT, buff=0.6)
