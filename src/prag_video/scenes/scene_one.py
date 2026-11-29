@@ -24,8 +24,8 @@ NARRATION = (
     "To answer it, in a",
     "RAG system, the Large Language Model reads the whole document alongside the question.",
     "Each token it generates attends to the whole document. ",
-    "Make the document",
-    "bigger, and that cost grows with it.",
+    "Make the document bigger, ",
+    "and that cost grows with it.",
     "But what if the document stopped being re-read,",
     "and became part of the model instead?",
 )
@@ -54,6 +54,8 @@ OUTPUT_TOKENS = ("Yes,", "it", "is", "…")
 GENERATION_FRACTION = 0.65
 POST_GENERATION_PAUSE_FRACTION = 0.10
 POST_REFLOW_PAUSE_FRACTION = 0.10
+POST_GROWTH_PAUSE_FRACTION = 0.30
+POST_SECOND_GENERATION_PAUSE_FRACTION = 0.20
 # Share that transition between clearing the answer and shifting the pipeline.
 ANSWER_CLEAR_FRACTION = 0.4
 QUESTION_COLOR = TEXT_MUTED
@@ -353,13 +355,16 @@ class RAGIntroduction(VoiceoverScene):
                 Transform(self.document_caption,
                           self.context_caption(expanded, "Document", DOCUMENT),
                           rate_func=smooth),
-                run_time=tracker.duration,
+                run_time=tracker.duration * (1 - POST_GROWTH_PAUSE_FRACTION),
             )
             self.remove(self.document)
             self.document = expanded
             self.add(self.document)
+            self.wait(tracker.duration * POST_GROWTH_PAUSE_FRACTION)
         with self.narration(text=NARRATION[5]) as tracker:
-            self.generate(tracker.duration, self.outputs)
+            self.generate(tracker.duration * (1 - POST_SECOND_GENERATION_PAUSE_FRACTION),
+                          self.outputs)
+            self.wait(tracker.duration * POST_SECOND_GENERATION_PAUSE_FRACTION)
 
     def animate_parametric_transition(self):
         adapter = AdapterPiece().move_to(self.document)
