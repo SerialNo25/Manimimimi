@@ -1,19 +1,20 @@
 """How PRAG turns idle project documents into a plug-in adapter."""
 
 from manim import (
-    DOWN, LEFT, RIGHT, UP, AnimationGroup, Arrow, DashedLine, DashedVMobject, FadeIn, FadeOut,
-    GrowArrow, LaggedStart, Create, Line, ReplacementTransform, RoundedRectangle, Square, Text,
-    Transform, VGroup, Write, linear, smooth, squish_rate_func, there_and_back,
+    DOWN, LEFT, RIGHT, AnimationGroup, FadeIn, FadeOut, GrowArrow, LaggedStart, Create,
+    ReplacementTransform, RoundedRectangle, Transform, VGroup, Write, linear, smooth,
+    squish_rate_func, there_and_back,
 )
 from manim_voiceover import VoiceoverScene
 
-from prag_video.components import (
-    TOKEN_FONT_SIZE, AdapterPiece, DocumentBlock, LLMBlock, NarratedScene, TokenRow,
+from prag_video.components import TOKEN_FONT_SIZE, DocumentBlock, LLMBlock, NarratedScene
+from prag_video.components.composition import (
+    ADAPTER_START, UNWEIGHTED_SHADES, answer_layout, gridded_adapter, label, shaded,
 )
 from prag_video.prerecorded import PrerecordedSpeechService
 from prag_video.theme import (
-    BACKGROUND, BASELINE, CONNECTION, DOCUMENT, FONT, FRAME_WIDTH, LABEL_SIZE, PARAMETERS,
-    SUBTITLE_SIZE, SURFACE, TEXT, TEXT_MUTED, VIOLET,
+    BACKGROUND, BASELINE, CONNECTION, DOCUMENT, FRAME_WIDTH, LABEL_SIZE, SUBTITLE_SIZE, SURFACE,
+    TEXT,
 )
 from prag_video.voiceover import safe_run_time, speech_service
 
@@ -64,37 +65,18 @@ REWRITES = ("Ice is cold and solid.", "Ice is frozen water.", "Warm ice melts.",
 # Questions and answers on their own lines: two pairs over four rows.
 QA_PAIRS = ("Q: Is ice cold?", "A: Yes, ice is cold.", "Q: Is ice a gas?",
             "A: No, ice is a solid.")
+# Beat 3's training example: (column, row) of each block it moves, in stacking order.
+EXAMPLE_BLOCKS = (("rewrites", 0), ("qa_pairs", 0), ("qa_pairs", 1))
+COLUMNS = {"rewrites": REWRITES, "qa_pairs": QA_PAIRS}
+TRAINING_EXAMPLE = tuple(COLUMNS[column][row] for column, row in EXAMPLE_BLOCKS)
 
-# Beats 4-5: adapter, docking and the final composition.
-MODEL_Y = 0.0
-ADAPTER_START = (-HALF_X, MODEL_Y)
-CELL_SIZE = 0.14
-CELL_GAP = 0.04
-CELL_SHADES = (0.8, 0.45, 0.65, 0.3, 0.9, 0.55, 0.7, 0.4, 0.6)
-QUESTION_TOKENS = ("Is", "ice", "cold", "?")
-ANSWER_TOKENS = ("Yes,", "it", "is", "…")
-QUESTION_COLOR = TEXT_MUTED
-ANSWER_COLOR = VIOLET
-QUESTION_Y = 2.3
-CONTEXT_SIZE = (2.6, 0.6)
-CONTEXT_Y = -1.45
+# Beats 4-5: the adapter grid and the closing composition live in
+# components/composition.py, shared with Scene Three's opening.
 
 
 def cue(text, phrase):
     """Fraction of a narration line spoken before ``phrase`` begins."""
     return text.index(phrase) / len(text)
-
-
-def label(text, size=TOKEN_FONT_SIZE, color=TEXT_MUTED):
-    return Text(text, font=FONT, font_size=size, color=color)
-
-
-def caption(mobject, text, color):
-    """Scene One's quiet grouping mark: a thin rule with a muted label below."""
-    rule = Line(LEFT * mobject.width / 2, RIGHT * mobject.width / 2,
-                color=color, stroke_width=1, stroke_opacity=0.45)
-    rule.next_to(mobject, DOWN, buff=0.18)
-    return VGroup(rule, label(text).next_to(rule, DOWN, buff=0.12))
 
 
 def stage_window(target):
@@ -263,7 +245,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         width, box_width, box_height, row_ys = pair_layout()
         training = titled_box("Training examples", box_width, box_height, HALF_X)
         # One example: the first rewrite, then its question, then its answer, stacked.
-        blocks = (self.rewrites[0], self.qa_pairs[0], self.qa_pairs[1])
+        blocks = tuple(getattr(self, column)[row] for column, row in EXAMPLE_BLOCKS)
         step = ROW_HEIGHT + ROW_GAP
         targets = [[HALF_X, row_ys[0] - i * step, 0] for i in range(len(blocks))]
         outline = RoundedRectangle(width=width + 2 * PAIR_PAD,
@@ -294,17 +276,11 @@ class SceneTwo(NarratedScene, VoiceoverScene):
             self.play(Create(outline), run_time=self.beat(tracker, 0.9, 1, "Example outlined"))
         self.training = training
         self.example = VGroup(outline, *blocks)
-        self.remaining = VGroup(*self.rewrites[1:], *self.qa_pairs[2:])
+        self.remaining = VGroup(*(b for b in (*self.rewrites, *self.qa_pairs) if b not in blocks))
 
     def animate_encoding(self):
-        adapter = AdapterPiece().move_to([*ADAPTER_START, 0])
-        adapter[1].shift(UP * 0.28)
-        cells = VGroup(*(Square(CELL_SIZE, stroke_color=PARAMETERS, stroke_width=0.75,
-                                stroke_opacity=0.5, fill_color=SURFACE, fill_opacity=1)
-                         for _ in CELL_SHADES))
-        cells.arrange_in_grid(3, 3, buff=CELL_GAP).move_to(adapter.get_center() + [-0.1, -0.22, 0])
-        shaded = [cell.copy().set_fill(PARAMETERS, opacity=shade)
-                  for cell, shade in zip(cells, CELL_SHADES)]
+        adapter, cells = gridded_adapter(ADAPTER_START)
+        targets = shaded(cells, UNWEIGHTED_SHADES)
         outline, *blocks = self.example
         # The example's blocks flow into the grid, landing on its cell outlines so
         # they stay visible until they arrive; the grid then shades from them.
@@ -321,7 +297,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
                                   rate_func=squish_rate_func(smooth, 0, 0.7)),
                       FadeOut(outline, rate_func=squish_rate_func(smooth, 0, 0.3)),
                       LaggedStart(*(Transform(cell, target)
-                                    for cell, target in zip(cells, shaded)),
+                                    for cell, target in zip(cells, targets)),
                                   lag_ratio=0.3, rate_func=squish_rate_func(linear, 0.3, 1)),
                       run_time=self.beat(tracker, 0.27, 1, "Example shades cells"))
             self.remove(*sinks)
@@ -329,30 +305,12 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         self.adapter_piece = adapter
 
     def animate_attachment(self):
-        model = LLMBlock(0, MODEL_Y)
-        # Centre the docked pair: adapter left edge to model right edge.
-        model.shift(RIGHT * 0.55)
-        plugged = [model.get_x() - 1.2, MODEL_Y, 0]
-        socket = model.socket_outline()
-        start_left = self.adapter_piece.get_left()
-        path = DashedLine(start_left, [plugged[0] - 0.65, MODEL_Y, 0], dash_length=0.08,
-                          stroke_width=1.25).set_stroke(PARAMETERS, opacity=0.6)
-        path.set_z_index(-1)
-        path_label = label("docks in", ROW_FONT).next_to(path, UP, buff=0.12)
-        path_label.set_x(path.get_x())
-
-        question = TokenRow(QUESTION_TOKENS, QUESTION_COLOR).move_to([model.get_x(), QUESTION_Y, 0])
-        question_caption = caption(question, "Question", QUESTION_COLOR)
-        arrow = Arrow(question_caption.get_bottom() + DOWN * 0.08, model.get_top() + UP * 0.06,
-                      buff=0, stroke_width=1.5, tip_length=0.14, color=TEXT_MUTED,
-                      max_stroke_width_to_length_ratio=10)
-        answer = TokenRow(ANSWER_TOKENS, ANSWER_COLOR).next_to(model, RIGHT, buff=0.35)
-        answer_caption = caption(answer, "Answer", ANSWER_COLOR)
-        context = DashedVMobject(
-            RoundedRectangle(width=CONTEXT_SIZE[0], height=CONTEXT_SIZE[1], corner_radius=0.08),
-            num_dashes=44).set_stroke(DOCUMENT, width=1, opacity=0.4)
-        context.move_to([model.get_x(), CONTEXT_Y, 0])
-        context_label = label("Context window, empty", ROW_FONT).next_to(context, DOWN, buff=0.14)
+        layout = answer_layout(self.adapter_piece.get_left())
+        model, socket, plugged = layout.model, layout.socket, layout.plugged
+        path, path_label = layout.path, layout.path_label
+        question, question_caption = layout.question, layout.question_caption
+        arrow, answer, answer_caption = layout.arrow, layout.answer, layout.answer_caption
+        context, context_label = layout.context, layout.context_label
 
         text = NARRATION[5]
         knowledge = cue(text, "and the knowledge")
