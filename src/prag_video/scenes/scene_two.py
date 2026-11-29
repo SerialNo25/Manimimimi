@@ -370,7 +370,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
                       run_time=self.beat(tracker, knowledge * 0.5, knowledge, "Docking"))
             # No document context: the empty window appears as the question flows in.
             self.play(FadeIn(context), FadeIn(context_label),
-                      FadeIn(question, shift=DOWN * 0.3), FadeIn(question_caption),
+                      FadeIn(question, shift=RIGHT * 0.3), FadeIn(question_caption),
                       run_time=self.beat(tracker, knowledge, knowledge + 0.18, "Question enters"))
             # Activation: the attached adapter pulses as the question reaches the model.
             self.play(GrowArrow(arrow),

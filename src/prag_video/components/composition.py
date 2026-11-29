@@ -27,7 +27,7 @@ QUESTION_TOKENS = ("Is", "ice", "cold", "?")
 ANSWER_TOKENS = ("Yes,", "it", "is", "…")
 QUESTION_COLOR = TEXT_MUTED
 ANSWER_COLOR = VIOLET
-QUESTION_Y = 2.3
+QUESTION_INPUT_GAP = 0.75
 CONTEXT_SIZE = (2.6, 0.6)
 CONTEXT_Y = -1.45
 
@@ -64,9 +64,13 @@ def answer_layout(model_x=DOCKED_SHIFT, model_y=MODEL_Y):
     """Every piece of the docked answer composition, at its final position."""
     model = LLMBlock(model_x, model_y)
     plugged = [model.get_x() - 1.2, model_y, 0]
-    question = TokenRow(QUESTION_TOKENS, QUESTION_COLOR).move_to([model.get_x(), QUESTION_Y, 0])
+    docked_adapter = AdapterPiece().move_to(plugged)
+    question = TokenRow(QUESTION_TOKENS, QUESTION_COLOR).next_to(
+        docked_adapter, LEFT, buff=QUESTION_INPUT_GAP
+    ).set_y(model_y)
     question_caption = caption(question, "Question", QUESTION_COLOR)
-    arrow = Arrow(question_caption.get_bottom() + DOWN * 0.08, model.get_top() + UP * 0.06,
+    arrow = Arrow(question.get_right() + RIGHT * 0.08,
+                  docked_adapter.get_left() + LEFT * 0.08,
                   buff=0, stroke_width=1.5, tip_length=0.14, color=TEXT_MUTED,
                   max_stroke_width_to_length_ratio=10)
     answer = TokenRow(ANSWER_TOKENS, ANSWER_COLOR).next_to(model, RIGHT, buff=0.35)
