@@ -10,7 +10,7 @@ from manim import (
 )
 from manim_voiceover import VoiceoverScene
 
-from prag_video.components import TOKEN_FONT_SIZE, DocumentBlock, LLMBlock, NarratedScene
+from prag_video.components import TOKEN_FONT_SIZE, DocumentBlock, NarratedScene
 from prag_video.components.composition import (
     ADAPTER_START, UNWEIGHTED_SHADES, answer_layout, gridded_adapter, label, shaded,
 )
@@ -41,15 +41,8 @@ RECORDED_SCRIPT = " ".join(
     f"<bookmark mark='beat_{index}'/>{line}" for index, line in enumerate(NARRATION)
 ) + f"<bookmark mark='beat_{len(NARRATION)}'/>"
 
-# Beats 0-1: idle files, stage strip and the settled document.
-PROJECT_FILES = ("Document A", "Document B", "Document C", "Document D")
-FOCUS_FILE = "Document B"
+# Opening title, stage strip and the settled document.
 FILE_WIDTH = 1.5
-FILE_GRID_X = -1.0
-DRIFT = 0.6
-IDLE_MODEL_X = 2.9
-DIM_STROKE = 0.45
-DIM_TEXT = 0.55
 STAGES = ("Augment", "Example Generation", "Encode")
 STAGE_COLORS = (AUGMENTATION, TRAINING_EXAMPLES, ENCODING)
 STAGE_Y = 1.3
@@ -149,7 +142,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
             self.animate_sections()
 
     def animate_sections(self):
-        self.animate_idle_files()
+        self.animate_intro()
         self.animate_stages()
         self.animate_augmentation()
         self.animate_example_generation()
@@ -186,26 +179,13 @@ class SceneTwo(NarratedScene, VoiceoverScene):
             if post:
                 self.wait(tracker.duration * post)
 
-    def animate_idle_files(self):
-        files = VGroup(*(DocumentBlock(FILE_WIDTH, name) for name in PROJECT_FILES))
-        files.arrange_in_grid(2, 2, buff=(0.35, 0.3)).move_to([FILE_GRID_X, BASELINE, 0])
-        for block in files:
-            block[0].set_stroke(opacity=DIM_STROKE)
-            block[1].set_opacity(DIM_TEXT)
-        self.files = files
-        self.idle_model = LLMBlock(IDLE_MODEL_X, BASELINE)
+    def animate_intro(self):
         text = NARRATION[0]
         learn = cue(text, "the model learns the documents")
-        self.add(files)
         with self.paused_beat(0) as tracker:
-            # Idle: the only motion is one slow pulse of the resting files.
-            self.play(*(block[0].animate(rate_func=there_and_back).set_stroke(opacity=1)
-                        for block in files),
-                      run_time=self.beat(tracker, 0, learn, "Idle pulse"))
-            self.play(FadeIn(self.idle_model),
-                      FadeIn(self.prag_title), FadeIn(self.prag_expansion),
-                      files.animate(rate_func=smooth).shift(RIGHT * DRIFT),
-                      run_time=self.beat(tracker, learn, 1, "Files drift to model"))
+            self.wait(self.beat(tracker, 0, learn, "Opening hold"))
+            self.play(FadeIn(self.prag_title), FadeIn(self.prag_expansion),
+                      run_time=self.beat(tracker, learn, 1, "PRAG title"))
 
     def animate_stages(self):
         labels = VGroup(*(label(s, SUBTITLE_SIZE, color)
@@ -214,23 +194,16 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         strip = labels.copy().scale(LABEL_SIZE / SUBTITLE_SIZE).arrange(RIGHT, buff=0.6)
         strip.move_to([0, STRIP_Y, 0])
         self.window = stage_window(strip[0], STAGE_COLORS[0])
-        focus = self.files[PROJECT_FILES.index(FOCUS_FILE)]
-        others = [b for b in self.files if b is not focus]
-        # The survivor becomes the generic document while the others leave.
-        renamed = DocumentBlock(FILE_WIDTH, "Document").move_to(focus)
-        renamed[0].set_stroke(opacity=DIM_STROKE)
-        renamed[1].set_opacity(DIM_TEXT)
-        settled = DocumentBlock(FILE_WIDTH, "Document").move_to([0, BASELINE, 0])
+        focus = DocumentBlock(FILE_WIDTH, "Document").move_to([0, BASELINE, 0])
         with self.paused_beat(1) as tracker:
             animation_tracker = SimpleNamespace(
                 duration=tracker.duration * (1 - STAGE_LABEL_HOLD_FRACTION)
             )
             self.play(LaggedStart(*(FadeIn(s) for s in labels), lag_ratio=0.5),
-                      *(FadeOut(b) for b in others), FadeOut(self.idle_model),
-                      Transform(focus, renamed),
+                      FadeIn(focus),
                       run_time=self.beat(animation_tracker, 0, 0.45, "Stage labels"))
             self.wait(tracker.duration * STAGE_LABEL_HOLD_FRACTION)
-            self.play(Transform(labels, strip), Transform(focus, settled),
+            self.play(Transform(labels, strip),
                       FadeOut(self.prag_title),
                       run_time=self.beat(animation_tracker, 0.45, 0.7, "Stage strip"))
             self.wait(self.beat(animation_tracker, 0.7, 1, "Stage strip hold"))
