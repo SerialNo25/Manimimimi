@@ -350,9 +350,8 @@ class SceneTwo(NarratedScene, VoiceoverScene):
         self.adapter_piece = adapter
 
     def animate_attachment(self):
-        layout = answer_layout(self.adapter_piece.get_left())
+        layout = answer_layout()
         model, socket, plugged = layout.model, layout.socket, layout.plugged
-        path, path_label = layout.path, layout.path_label
         question, question_caption = layout.question, layout.question_caption
         arrow, answer, answer_caption = layout.arrow, layout.answer, layout.answer_caption
         context, context_label = layout.context, layout.context_label
@@ -365,8 +364,7 @@ class SceneTwo(NarratedScene, VoiceoverScene):
                       FadeOut(self.prag_expansion),
                       FadeOut(self.training),
                       run_time=self.beat(tracker, 0, knowledge * 0.3, "Model enters"))
-            self.play(Create(path), FadeIn(path_label),
-                      run_time=self.beat(tracker, knowledge * 0.3, knowledge * 0.5, "Dock path"))
+            self.wait(self.beat(tracker, knowledge * 0.3, knowledge * 0.5, "Before docking"))
             # Same docking as Scene One: the socket opens as the adapter arrives.
             self.play(self.adapter.animate.shift(shift), Transform(model[0], socket),
                       run_time=self.beat(tracker, knowledge * 0.5, knowledge, "Docking"))

@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Arrow, DashedLine, DashedVMobject, Line, RoundedRectangle, Square,
+    DOWN, LEFT, RIGHT, UP, Arrow, DashedVMobject, Line, RoundedRectangle, Square,
     Text, VGroup,
 )
 
@@ -60,15 +60,10 @@ def shaded(cells, shades, color=PARAMETERS):
     return [cell.copy().set_fill(color, opacity=shade) for cell, shade in zip(cells, shades)]
 
 
-def answer_layout(adapter_left, model_x=DOCKED_SHIFT, model_y=MODEL_Y):
+def answer_layout(model_x=DOCKED_SHIFT, model_y=MODEL_Y):
     """Every piece of the docked answer composition, at its final position."""
     model = LLMBlock(model_x, model_y)
     plugged = [model.get_x() - 1.2, model_y, 0]
-    path = DashedLine(adapter_left, [plugged[0] - 0.65, model_y, 0], dash_length=0.08,
-                      stroke_width=1.25).set_stroke(PARAMETERS, opacity=0.6)
-    path.set_z_index(-1)
-    path_label = label("docks in", SMALL_FONT).next_to(path, UP, buff=0.12)
-    path_label.set_x(path.get_x())
     question = TokenRow(QUESTION_TOKENS, QUESTION_COLOR).move_to([model.get_x(), QUESTION_Y, 0])
     question_caption = caption(question, "Question", QUESTION_COLOR)
     arrow = Arrow(question_caption.get_bottom() + DOWN * 0.08, model.get_top() + UP * 0.06,
@@ -82,8 +77,8 @@ def answer_layout(adapter_left, model_x=DOCKED_SHIFT, model_y=MODEL_Y):
     context.move_to([model.get_x(), CONTEXT_Y, 0])
     context_label = label("Context window, empty", SMALL_FONT).next_to(context, DOWN, buff=0.14)
     return SimpleNamespace(
-        model=model, socket=model.socket_outline(), plugged=plugged, path=path,
-        path_label=path_label, question=question, question_caption=question_caption,
+        model=model, socket=model.socket_outline(), plugged=plugged,
+        question=question, question_caption=question_caption,
         arrow=arrow, answer=answer, answer_caption=answer_caption, context=context,
         context_label=context_label,
     )
@@ -92,13 +87,13 @@ def answer_layout(adapter_left, model_x=DOCKED_SHIFT, model_y=MODEL_Y):
 def closing_composition():
     """Scene Two's final frame as one static group: docked adapter, question, answer."""
     adapter, cells = gridded_adapter(ADAPTER_START)
-    layout = answer_layout(adapter.get_left())
+    layout = answer_layout()
     for cell, target in zip(cells, shaded(cells, UNWEIGHTED_SHADES)):
         cell.become(target)
     pair = VGroup(adapter, cells)
     pair.shift(layout.plugged - adapter.get_center())
     layout.model[0].become(layout.socket)
     # The adapter is drawn over the model, as Scene Two's last animations leave it.
-    return VGroup(layout.path, layout.path_label, layout.model, pair, layout.context,
+    return VGroup(layout.model, pair, layout.context,
                   layout.context_label, layout.question, layout.question_caption,
                   layout.arrow, layout.answer, layout.answer_caption), layout, adapter, cells
