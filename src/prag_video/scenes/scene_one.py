@@ -20,11 +20,12 @@ from prag_video.prerecorded import PrerecordedSpeechService
 
 
 NARRATION = (
-    "We've all done it a thousand times. Attach a document. Ask a question. To answer it, in a",
+    "We've all done it a thousand times. Attach a document. Ask a question.",
+    "To answer it, in a",
     "RAG system, the Large Language Model reads the whole document alongside the question.",
-    "Each token it generates attends to the whole document.",
-    "Make the document bigger, and",
-    "that cost grows with it.",
+    "Each token it generates attends to the whole document. ",
+    "Make the document",
+    "bigger, and that cost grows with it.",
     "But what if the document stopped being re-read,",
     "and became part of the model instead?",
 )
@@ -198,6 +199,9 @@ class RAGIntroduction(VoiceoverScene):
             self.animate_sections()
 
     def animate_sections(self):
+        # Leave this opening clear for the external screen recording.
+        with self.narration(text=NARRATION[0]) as tracker:
+            self.wait(tracker.duration)
         self.animate_document_insertion()
         self.animate_token_generation()
         self.animate_document_growth()
@@ -276,12 +280,15 @@ class RAGIntroduction(VoiceoverScene):
         # A speech boundary puts the title on "RAG" with the offline service.
         with self.narration(text="RAG system, the Large Language Model reads the whole document alongside the question.") as tracker:
             self.play(FadeIn(self.rag_title), run_time=tracker.duration * 0.12)
-            self.play(FadeIn(document_box, shift=DOWN * 0.12), run_time=tracker.duration * 0.2)
+            self.play(FadeIn(document_box), run_time=tracker.duration * 0.2)
             self.play(document_box.animate.move_to(joined_doc), run_time=tracker.duration * 0.3)
+            temp_time = 0.38
+            temp_wait = 0.12
+            self.wait(duration=tracker.duration * temp_wait)
             self.play(Transform(document_box, self.document),
                       Transform(question_box, self.question),
                       FadeIn(self.document_caption), FadeIn(self.question_caption),
-                      run_time=tracker.duration * 0.38)
+                      run_time=tracker.duration * (temp_time-temp_wait))
         self.remove(document_box, question_box)
         self.add(self.document, self.question)
 
