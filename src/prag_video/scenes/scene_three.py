@@ -35,8 +35,8 @@ NARRATION = (
     "We found that the model using WIPRAG gets better at answering questions, yielding five percent performance improvement gains over normal PRAG.",
 )
 # Per-beat fractions; animations share the time remaining between the pauses.
-BEAT_PRE_PAUSE_FRACTIONS = (0.05, 0.05, 0.05, 0.05)
-BEAT_POST_PAUSE_FRACTIONS = (0.0, 0.10, 0.10, 0.10)
+BEAT_PRE_PAUSE_FRACTIONS = (0.03, 0.05, 0.05, 0.05)
+BEAT_POST_PAUSE_FRACTIONS = (0.2, 0.10, 0.10, 0.10)
 RECORDED_SCRIPT = " ".join(
     f"<bookmark mark='beat_{index}'/>{line}" for index, line in enumerate(NARRATION)
 ) + f"<bookmark mark='beat_{len(NARRATION)}'/>"
@@ -57,8 +57,9 @@ TAG_Y = 2.7
 EXPANSION = "Weighted Importance Parametric Retrieval Augmented Generation"
 QUESTION_LINE = "Can we learn only what matters?"
 # Share of beat 0's animation time used to write the question; the WIPRAG
-# wordmark and expansion use the remainder (excluding the opening hold).
-QUESTION_WRITE_FRACTION = 0.3
+# post-write hold, wordmark and expansion share the remainder.
+QUESTION_WRITE_FRACTION = 0.4
+POST_QUESTION_WRITE_PAUSE_FRACTION = 0.45
 HEADLINE_Y = 2.55
 DIM_OPACITY = 0.3
 RECEDE_SCALE = 0.8
@@ -184,17 +185,18 @@ class SceneThree(NarratedScene, VoiceoverScene):
         wordmark = Text("WIPRAG", font=FONT, font_size=TITLE_SIZE, color=WEIGHTED_IMPORTANCE)
         wordmark.move_to(headline)
         expansion = concept_caption(EXPANSION, self.camera)
-        text = NARRATION[0]
-        ask = cue(text, "learn only what matters")
         if not 0 < QUESTION_WRITE_FRACTION < 1:
             raise ValueError("QUESTION_WRITE_FRACTION must be between 0 and 1")
-        introduce = ask + (1 - ask) * QUESTION_WRITE_FRACTION
+        if not 0 <= POST_QUESTION_WRITE_PAUSE_FRACTION < 1 - QUESTION_WRITE_FRACTION:
+            raise ValueError("Post-write pause must leave time for the WIPRAG morph")
+        introduce = QUESTION_WRITE_FRACTION + POST_QUESTION_WRITE_PAUSE_FRACTION
         with self.paused_beat(0) as tracker:
-            self.wait(self.beat(tracker, 0, ask, "Hold on Scene Two"))
             self.play(closing.animate.set_opacity(DIM_OPACITY).scale(RECEDE_SCALE)
                       .shift(DOWN * RECEDE_SHIFT),
                       Write(headline),
-                      run_time=self.beat(tracker, ask, introduce, "Question draws"))
+                      run_time=self.beat(tracker, 0, QUESTION_WRITE_FRACTION, "Question draws"))
+            if POST_QUESTION_WRITE_PAUSE_FRACTION:
+                self.wait(tracker.duration * POST_QUESTION_WRITE_PAUSE_FRACTION)
             # The wordmark lands first; its expansion follows as a gloss.
             gloss = introduce + 0.55 * (1 - introduce)
             self.play(ReplacementTransform(headline, wordmark, rate_func=smooth),
