@@ -66,17 +66,18 @@ RECEDE_SHIFT = 0.35
 # Beat 1: Scene Two's training example (rewrite, question, answer), zoomed in.
 FACT_WORDS = ("cold", "solid")
 CORPUS_ZOOM = 2.0
-FILLER_OPACITY = 0.75
+FILLER_OPACITY = 0.45
 TOKEN_PULSE = 1.15
 # Beat 2: green weighted training settles every cell at a visibly stronger value.
 WEIGHTED_SHADES = tuple(min(1.0, shade + 0.3) for shade in UNWEIGHTED_SHADES)
 CORPUS_SCALE = 0.7
-TRAINED_FILLER_OPACITY = 0.35
+TRAINED_FILLER_OPACITY = 0.2
 # Beat 3: two docked models, PRAG (violet) left and WIPRAG (green) right, a crown
 # over the winner, and a schematic bar under each (heights defined at the top).
 PAIR_Y = 2.0
 BAR_BASE_Y = -2.5
 BAR_WIDTH = 1.1
+BAR_FILL_OPACITY_MULTIPLIER = 1.9
 FIGURE_SIZE = SUBTITLE_SIZE * 0.9
 FIGURE_LANDING_SCALE = 0.4
 # After the narration the scene ends on the result, held long enough to read.
@@ -116,7 +117,8 @@ def docked_pair(model_x, y, shades, color):
 def bar(x, height, color, fill_opacity):
     """A bar standing on the shared baseline."""
     return Rectangle(width=BAR_WIDTH, height=height, stroke_color=color, stroke_width=1.25,
-                     fill_color=color, fill_opacity=fill_opacity).move_to(
+                     fill_color=color,
+                     fill_opacity=min(1.0, fill_opacity * BAR_FILL_OPACITY_MULTIPLIER)).move_to(
         [x, BAR_BASE_Y + height / 2, 0])
 
 
