@@ -88,10 +88,6 @@ included in the voiceover cache key.
 Each scene chooses its recording using its own path in
 `src/prag_video/theme.py`:
 
-- `SCENE_ONE_RECORDING`: `media/voiceovers/human-narrations/VO.wav`
-- `SCENE_TWO_RECORDING`: `media/voiceovers/human-narrations/VO2.wav`
-- `SCENE_THREE_RECORDING`: `media/voiceovers/human-narrations/VO3.wav`
-
 Place the corresponding narration at each path, or edit the paths in the theme.
 Paths are relative to the project root (absolute paths also work). The selected
 file is transcribed and matched to that scene's `NARRATION` script; filenames

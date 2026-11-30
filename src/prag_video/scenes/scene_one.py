@@ -23,7 +23,7 @@ NARRATION = (
     "We've all done it a thousand times. Attach a document. Ask a question.",
     "To answer it, in a",
     "RAG system, the Large Language Model reads the whole document alongside the question.",
-    "Each token it generates attends to the whole document. ",
+    "Each token it generates attends to the entire document. ",
     "Make the document bigger, ",
     "and that cost grows with it.",
     "But what if the document stopped being re-read,",

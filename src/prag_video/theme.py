@@ -50,9 +50,9 @@ TRANSCRIPTION_MODEL = "base"
 TRANSCRIPTION_OPTIONS = {"language": "en", "device": "cpu", "fp16": False}
 # Per-scene recordings. Bookmark overrides are an optional mapping or JSON path:
 # bookmark names -> seconds in that scene's original WAV.
-SCENE_ONE_RECORDING = "media/voiceovers/human-narrations/VO.wav"
+SCENE_ONE_RECORDING = "media/voiceovers/human-narrations/WIPRAG_VO_1_1.wav"
 SCENE_ONE_BOOKMARK_OVERRIDES = {}
-SCENE_TWO_RECORDING = "media/voiceovers/human-narrations/VO2.wav"
+SCENE_TWO_RECORDING = "media/voiceovers/human-narrations/WIPRAG_VO_2_1.wav"
 SCENE_TWO_BOOKMARK_OVERRIDES = {}
-SCENE_THREE_RECORDING = "media/voiceovers/human-narrations/VO3.wav"
+SCENE_THREE_RECORDING = "media/voiceovers/human-narrations/WIPRAG_VO_3_1.wav"
 SCENE_THREE_BOOKMARK_OVERRIDES = {}
