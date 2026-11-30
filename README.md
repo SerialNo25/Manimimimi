@@ -50,16 +50,27 @@ uv run manim src/prag_video/scenes/bonito.py Bonito
 
 ## Export
 
-After rendering both production scenes, concatenate them and remove the
+After rendering all production scenes, concatenate them and remove the
 placeholder narration without re-timing the animation:
 
 ```bash
 uv run prag-video concat
 ```
 
-The command writes `output/prag_video.mp4`. It copies the rendered video streams
-and omits audio, so the edit has exactly the same timing as the narrated
-previews. Manim and Manim Voiceover cache generated files beneath `media/`;
+All scene renders now default to Apple ProRes 4444 MOV directly from Manim
+(`prores_ks`, profile 4, `yuva444p10le`, configured in `manim.cfg`).
+Production files are `media/videos/scene_one/1080p60/SceneOne.mov`, and likewise
+for Scenes Two and Three. Quality flags change resolution and FPS, not the codec.
+Re-render older MP4 scenes to produce these MOV files.
+Use `uv run prag-video render SceneOne` (or `SceneTwo`, `SceneThree`, `all`):
+the helper also corrects a Manim/PyAV MOV profile-tag issue via a lossless remux,
+retaining narration. A direct `manim` invocation skips that correction.
+
+The export command writes `output/prag_video.mov` by copying the ProRes video
+streams and removing audio, preserving their frame rate and animation timing
+without another encode. Scene renders retain narration. The backgrounds remain
+opaque; the codec does not make them transparent.
+Manim and Manim Voiceover cache generated files beneath `media/`;
 both `media/` and `output/` are ignored by Git.
 Concatenation removes all narration, including human recordings, for the
 Final Cut Pro workflow. Individual scene renders retain the narration.

@@ -1,4 +1,4 @@
-"""Small command-line helper for rendering and concatenating two scenes."""
+"""Render scene previews and export the clean ProRes master."""
 
 from __future__ import annotations
 
@@ -15,6 +15,9 @@ SCENES = {
 
 
 def render(scene: str, quality: str | None) -> None:
+    from manim import config, tempconfig
+    from manim.constants import QUALITIES
+
     names = list(SCENES) if scene == "all" else [scene]
     for name in names:
         command = ["manim"]
@@ -22,11 +25,31 @@ def render(scene: str, quality: str | None) -> None:
             command.append(f"-q{quality}")
         command.extend([str(SCENES[name]), name])
         subprocess.run(command, cwd=ROOT, check=True)
+        settings = {}
+        if quality:
+            settings["quality"] = next(
+                key for key, value in QUALITIES.items() if value["flag"] == quality
+            )
+        with tempconfig(settings):
+            if config.video_codec == "prores_ks" and config.format == "mov":
+                video_dir = config.get_dir("video_dir", module_name=SCENES[name].stem)
+                finalize_prores(ROOT / video_dir / f"{name}.mov")
+
+
+def finalize_prores(video: Path) -> None:
+    """Correct Manim/PyAV's final MOV tag without re-encoding picture or audio."""
+    temporary = video.with_name(f"{video.stem}.prores.mov")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(video), "-map", "0",
+         "-c", "copy", "-tag:v", "ap4h", str(temporary)],
+        check=True,
+    )
+    temporary.replace(video)
 
 
 def concatenate() -> None:
     videos = [
-        ROOT / f"media/videos/{scene_path.stem}/1080p60/{name}.mp4"
+        ROOT / f"media/videos/{scene_path.stem}/1080p60/{name}.mov"
         for name, scene_path in SCENES.items()
     ]
     missing = [path for path in videos if not path.exists()]
@@ -42,7 +65,8 @@ def concatenate() -> None:
         subprocess.run(
             [
                 "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(manifest),
-                "-map", "0:v:0", "-c:v", "copy", "-an", str(output_dir / "prag_video.mp4"),
+                "-map", "0:v:0", "-c:v", "copy", "-tag:v", "ap4h", "-an",
+                str(output_dir / "prag_video.mov"),
             ],
             cwd=ROOT,
             check=True,
@@ -58,7 +82,7 @@ def main() -> None:
     render_parser = subcommands.add_parser("render", help="render one scene or all scenes")
     render_parser.add_argument("scene", choices=[*SCENES, "all"])
     render_parser.add_argument("--quality", choices=["l", "m", "h", "p", "k"])
-    subcommands.add_parser("concat", help="concatenate production renders without audio")
+    subcommands.add_parser("concat", help="export production renders as silent ProRes 4444 MOV")
 
     args = parser.parse_args()
     if args.command == "render":
