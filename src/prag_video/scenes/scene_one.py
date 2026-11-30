@@ -43,9 +43,9 @@ EXPANDED_DOCUMENT_TOKENS = ("Ice", "is", "a", "cold", "solid", "that", "melts", 
 QUESTION_TOKENS = ("Is", "ice", "cold", "?")
 OUTPUT_TOKENS = ("Yes,", "it", "is", "…")
 # Fractions of the generation beat; clearing and shifting use the remainder.
-GENERATION_FRACTION = 0.65
-POST_GENERATION_PAUSE_FRACTION = 0.10
-POST_REFLOW_PAUSE_FRACTION = 0.10
+GENERATION_FRACTION = 0.73
+POST_GENERATION_PAUSE_FRACTION = 0.1
+POST_REFLOW_PAUSE_FRACTION = 0.05
 POST_GROWTH_PAUSE_FRACTION = 0.30
 POST_SECOND_GENERATION_PAUSE_FRACTION = 0.20
 # Each adapter beat uses its remaining fraction for animation.
@@ -53,8 +53,6 @@ ADAPTER_MORPH_PRE_PAUSE_FRACTION = 0.2
 ADAPTER_MORPH_POST_PAUSE_FRACTION = 0.2
 ADAPTER_DOCK_PRE_PAUSE_FRACTION = 0.01
 ADAPTER_DOCK_POST_PAUSE_FRACTION = 0.6
-# Share that transition between clearing the answer and shifting the pipeline.
-ANSWER_CLEAR_FRACTION = 0.4
 QUESTION_COLOR = TEXT_MUTED
 OUTPUT_COLOR = VIOLET
 ATTENTION_OPACITY_SCALE = 0.7
@@ -186,15 +184,14 @@ class RAGIntroduction(NarratedScene, VoiceoverScene):
             self.wait(tracker.duration * POST_REFLOW_PAUSE_FRACTION)
 
     def reflow_for_document_growth(self, duration):
-        """Clear the old answer and shift the pipeline during the pause."""
+        """Clear the old answer while shifting the pipeline during the pause."""
         self.play(FadeOut(self.outputs), FadeOut(self.answer_caption),
-                  run_time=safe_run_time(duration * ANSWER_CLEAR_FRACTION, "Answer fade"))
-        self.play(self.document.animate.shift(self.growth_shift),
+                  self.document.animate.shift(self.growth_shift),
                   self.question.animate.shift(self.growth_shift),
                   self.model.animate.shift(self.growth_shift),
                   self.document_caption.animate.shift(self.growth_shift),
                   self.question_caption.animate.shift(self.growth_shift),
-                  run_time=safe_run_time(duration * (1 - ANSWER_CLEAR_FRACTION), "Pipeline reflow"))
+                  run_time=safe_run_time(duration, "Answer fade and pipeline reflow"))
         self.outputs.shift(self.growth_shift)
         self.answer_caption.shift(self.growth_shift)
 
