@@ -83,8 +83,12 @@ class MacOSSpeechService(SpeechService):
         }
 
 
-def scene_one_speech_service():
-    """Select narration through the shared theme (or a render-time override)."""
+def speech_service(scene_key):
+    """Select a scene's narration through the shared theme (or a render-time override).
+
+    ``scene_key`` names the theme entries to read, e.g. ``"scene_two"`` reads
+    ``SCENE_TWO_RECORDING`` and ``SCENE_TWO_BOOKMARK_OVERRIDES``.
+    """
     from prag_video import theme
 
     source = os.environ.get("PRAG_NARRATION_SOURCE", theme.NARRATION_SOURCE)
@@ -94,13 +98,23 @@ def scene_one_speech_service():
         raise ValueError("NARRATION_SOURCE must be 'say' or 'prerecorded'")
     from prag_video.prerecorded import PrerecordedSpeechService
 
+    prefix = scene_key.upper()
+    try:
+        recording = getattr(theme, f"{prefix}_RECORDING")
+    except AttributeError:
+        raise ValueError(f"theme.py has no {prefix}_RECORDING entry") from None
     root = Path(__file__).resolve().parents[2]
     return PrerecordedSpeechService(
-        root / theme.SCENE_ONE_RECORDING,
+        root / recording,
         model=theme.TRANSCRIPTION_MODEL,
         transcription_options=theme.TRANSCRIPTION_OPTIONS,
-        bookmark_overrides=theme.SCENE_ONE_BOOKMARK_OVERRIDES,
+        bookmark_overrides=getattr(theme, f"{prefix}_BOOKMARK_OVERRIDES", {}),
     )
+
+
+def scene_one_speech_service():
+    """Scene One's narration; kept for existing callers."""
+    return speech_service("scene_one")
 
 
 def safe_run_time(duration, label="animation"):
